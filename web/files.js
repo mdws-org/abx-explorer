@@ -56,7 +56,7 @@
         }
         for (const p of index.projects || []) {
             const d = dirs.get(p.cid);
-            if (d && (!d.project || p.version > d.project.version)) d.project = { name: p.name, org: p.orgName, version: p.version, chain: p.chain };
+            if (d && (!d.project || p.version > d.project.version)) d.project = { name: p.name, org: p.orgName, version: p.version, chain: p.chain, collection: collectionKey(p) };
         }
 
         const child = new Set();
@@ -144,9 +144,13 @@
         return out.map((x) => row(x.f, x.best));
     }
 
+    /** A publish record's org is the collection's contract: the key the collection list uses for it, or null. */
+    const collectionKey = (p) => (/^0x[0-9a-fA-F]{40}$/.test(p.org || '') ? `${p.chain}:${p.org.toLowerCase()}` : null);
+
     const folderRow = (d, fileCount) => ({
         cid: d.cid, chains: sortedChains(d.chains), time: d.time, from: [...d.from], fileCount,
         project: d.project ? d.project.name : null, org: d.project ? d.project.org : null, version: d.project ? d.project.version : null,
+        collection: d.project ? d.project.collection : null,
         read: !!d.entries,
     });
 

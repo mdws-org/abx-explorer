@@ -127,3 +127,27 @@ for (const c of linkCases.find) {
     } else assert.equal(find(model, c.cid) !== null, c.found);
   });
 }
+
+/* A published folder's collection: tools/files-collection-cases.json. */
+const collCases = JSON.parse(readFileSync(new URL('./files-collection-cases.json', import.meta.url), 'utf8'));
+const pub = collCases.published;
+for (const c of collCases.cases) {
+  test(`collection: ${c.name}`, () => {
+    const F = root.abxFiles;
+    if (c.via === 'folders') assert.equal(F.folders(model).find((f) => f.cid === pub.cid).collection, pub.collection);
+    else if (c.via === 'folder') assert.equal(F.folder(model, pub.cid).collection, pub.collection);
+    else if (c.via === 'foldersUnpublished') {
+      const rest = F.folders(model).filter((f) => f.cid !== pub.cid);
+      assert.ok(rest.length > 0);
+      for (const f of rest) assert.equal(f.collection, null);
+    } else if (c.via === 'search') {
+      const rows = F.search(model, c.query, {});
+      assert.ok(rows.length > 0);
+      for (const r of rows) assert.equal(r.projects[0].collection, pub.collection);
+    } else if (c.via === 'upperOrg') {
+      const idx = JSON.parse(JSON.stringify(cases.index));
+      for (const p of idx.projects) p.org = '0x' + p.org.slice(2).toUpperCase();
+      assert.equal(F.folders(F.prepare(idx, cases.libraries)).find((f) => f.cid === pub.cid).collection, pub.collection);
+    } else assert.fail(`unknown case kind ${c.via}`);
+  });
+}

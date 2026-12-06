@@ -1,0 +1,11 @@
+{
+  "_comment": "Cases for linking a published folder to its collection. A publish record's org is the collection's contract, so the page's key for it is `<chain>:<org address in lower case>`, the same key the collection list uses. Run by tools/files.test.mjs against web/files.js on the `index` of tools/files-cases.json. Written before the code.",
+  "published": { "cid": "0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "collection": "8453:0x6cb8000000000000000000000000000000000693" },
+  "cases": [
+    { "name": "the catalogue row of a published folder carries its collection", "via": "folders" },
+    { "name": "the same folder opened by its CID carries its collection", "via": "folder" },
+    { "name": "a folder that was never published carries none", "via": "foldersUnpublished" },
+    { "name": "a file found by its project name carries the collection on that project", "via": "search", "query": "ABX Explorer" },
+    { "name": "an org address in capitals gives the same lower-case key", "via": "upperOrg" }
+  ]
+}
