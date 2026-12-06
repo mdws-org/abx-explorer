@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkData, validate, SchemaError } from './check-data.mjs';
+import { checkData, validate, SchemaError, ageProblems } from './check-data.mjs';
 import { buildOwnersIndex } from '../worker/owners.js';
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -44,3 +44,13 @@ for (const c of read('./data-cases.json').cases) {
 test('a keyword the checker does not implement is a schema error, not a pass', () => {
   assert.throws(() => validate({ type: 'string', format: 'email' }, 'x'), SchemaError);
 });
+
+/* Age limits: tools/check-age-cases.json. */
+const ageCases = JSON.parse(readFileSync(new URL('./check-age-cases.json', import.meta.url), 'utf8'));
+for (const c of ageCases.cases) {
+  test(`age: ${c.name}`, () => {
+    const got = ageProblems(c.value, c.limits, Date.parse(ageCases.now));
+    assert.equal(got.length, c.problems, got.join('; '));
+    if (c.says) for (const g of got) assert.ok(g.includes(c.says), g);
+  });
+}

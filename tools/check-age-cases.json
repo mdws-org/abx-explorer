@@ -1,0 +1,17 @@
+{
+  "_comment": "Cases for the age limits of tools/check-data.mjs: --max-age-hours on generatedAt and --max-uses-age-hours on uses.checkedAt (the last finished pass over every collection's dependency list). `now` is the clock; `problems` is how many problems are reported, and `says` a word each one must contain. Run by tools/check-data.test.mjs against ageProblems. Written before the code.",
+  "now": "2026-12-10T12:00:00Z",
+  "cases": [
+    { "name": "no limits asked: nothing is checked", "value": { "generatedAt": "2020-01-01T00:00:00Z" }, "limits": {}, "problems": 0 },
+    { "name": "generatedAt inside its limit", "value": { "generatedAt": "2026-12-10T07:00:00Z" }, "limits": { "maxAge": 6 }, "problems": 0 },
+    { "name": "generatedAt over its limit", "value": { "generatedAt": "2026-12-10T05:00:00Z" }, "limits": { "maxAge": 6 }, "problems": 1, "says": "generatedAt" },
+    { "name": "uses inside its limit", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2026-12-08T13:00:00Z", "collections": [] } }, "limits": { "maxAge": 6, "maxUsesAge": 48 }, "problems": 0 },
+    { "name": "uses over its limit", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2026-12-08T11:00:00Z", "collections": [] } }, "limits": { "maxAge": 6, "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "no pass has ever finished", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": null, "collections": [] } }, "limits": { "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "the file has no uses at all", "value": { "generatedAt": "2026-12-10T11:00:00Z" }, "limits": { "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "a time that is not a date", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "soon", "collections": [] } }, "limits": { "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "a time in the future is not fresh", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2027-06-01T00:00:00Z", "collections": [] } }, "limits": { "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "both stale: both are reported", "value": { "generatedAt": "2026-12-01T00:00:00Z", "uses": { "checkedAt": "2026-12-01T00:00:00Z", "collections": [] } }, "limits": { "maxAge": 6, "maxUsesAge": 48 }, "problems": 2 },
+    { "name": "uses not asked about: an old one passes", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": null, "collections": [] } }, "limits": { "maxAge": 6 }, "problems": 0 }
+  ]
+}
