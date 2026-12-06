@@ -10,6 +10,7 @@
 import { keccak256 } from './vendor/keccak.js';
 import initPlanner, { plan_files_summary } from './vendor/abxfs/abxfs.js';
 
+/* global state */
 const F = globalThis.abxFiles;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -32,6 +33,15 @@ const ui = { ...F.parseLink(location.search), unnamed: false };
 const linked = !!(ui.q || ui.file || ui.folder) || location.hash === '#files';
 const here = (push) => history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder) ? F.linkFor(ui) : location.pathname);
 const viewLink = (view, text, title) => `<a class="mono" href="${esc(F.linkFor(view))}" title="${esc(title)}">${esc(text)}</a>`;
+
+/* A published folder's collection, as a link the page's own click handling (web/app.js, [data-k]) opens in the
+   detail view. Null when there is no key, or the collection list has loaded and does not hold it. */
+function collectionLink(key, text) {
+    if (!key) return null;
+    const all = typeof state === 'object' && state && Array.isArray(state.all) ? state.all : [];
+    if (all.length && !all.some((c) => `${c.chainId}:${c.address}` === key)) return null;
+    return `<a href="#c-${esc(key.replace(':', '-'))}" data-k="${esc(key)}" title="Open this collection">${esc(text)}</a>`;
+}
 
 function size(n) {
     if (n < 1024) return `${n} B`;
@@ -61,7 +71,8 @@ function fileRow(r) {
     const lab = r.label && r.label !== r.name ? ` <span class="tag" title="Same bytes as ${esc(r.lib.source)}">${esc(r.label)}</span>` : (r.label ? ' <span class="tag">library</span>' : '');
     const where = p ? `in folder ${viewLink({ folder: p.root }, short(p.root), `Link to this folder: ${p.root}`)}` + (r.paths.length > 1 ? ` and ${r.paths.length - 1} more` : '') : (r.unnamed ? 'no folder names it' : 'stored on its own');
     const pr = r.projects[0];
-    const proj = !pr ? '' : pr.name ? ` · ${esc(pr.name)}${pr.org ? ` (${esc(pr.org)})` : ''}` : ` · a project${pr.org ? ` of ${esc(pr.org)}` : ''}`;
+    const org = pr && pr.org ? (collectionLink(pr.collection, pr.org) || esc(pr.org)) : '';
+    const proj = !pr ? '' : pr.name ? ` · ${esc(pr.name)}${org ? ` (${org})` : ''}` : ` · a project${org ? ` of ${org}` : ''}`;
     return `<tr>
         <td class="name"><span class="fname"${r.unnamed ? ` title="${esc(r.cid)}"` : ''}>${esc(r.unnamed ? `Unnamed file ${short(r.cid)}` : r.name)}</span>${lab}
             <br><span class="hint">${where}${proj} · ${viewLink({ file: r.cid }, short(r.cid), `Link to this file: ${r.cid}`)}${r.codec ? ` · stored ${esc(r.codec)}` : ''}</span>
@@ -81,7 +92,7 @@ function folderRows(f) {
     const isOpen = open.has(f.cid);
     let html = `<tr class="folder${isOpen ? ' is-open' : ''}">
         <td class="name"><button class="fold" type="button" data-cid="${esc(f.cid)}" aria-expanded="${isOpen}">${title}</button>
-            <br><span class="hint">${viewLink({ folder: f.cid }, short(f.cid), `Link to this folder: ${f.cid}`)} · ${openLinks(f.chains[0], f.cid, '')}</span></td>
+            <br><span class="hint">${viewLink({ folder: f.cid }, short(f.cid), `Link to this folder: ${f.cid}`)} · ${f.collection && collectionLink(f.collection, 'collection') ? `${collectionLink(f.collection, 'collection')} · ` : ''}${openLinks(f.chains[0], f.cid, '')}</span></td>
         <td>${esc(chainNames(f.chains))}</td>
         <td class="r">${f.read ? `${f.fileCount} file${f.fileCount === 1 ? '' : 's'}` : '<span class="dim">reading</span>'}</td>
         <td class="r">${esc(day(f.time))}</td>
