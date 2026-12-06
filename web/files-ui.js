@@ -43,6 +43,24 @@ function collectionLink(key, text) {
     return `<a href="#c-${esc(key.replace(':', '-'))}" data-k="${esc(key)}" title="Open this collection">${esc(text)}</a>`;
 }
 
+/* The collections that name the library a file is (F.usedBy), each a link to its detail view. They load
+   this file only when the registry points the name at it; until then the line says they name it. */
+const MAX_USED = 6;
+function usedByLine(cid) {
+    const u = F.usedBy(model, { cid });
+    if (!u.dep || !u.collections.length) return '';
+    const all = typeof state === 'object' && state && Array.isArray(state.all) ? state.all : [];
+    const one = (key) => {
+        const c = all.find((x) => `${x.chainId}:${x.address}` === key);
+        const text = c && c.name ? c.name : short(key.split(':')[1]);
+        return collectionLink(key, text) || esc(text);
+    };
+    const n = u.collections.length, more = n - MAX_USED;
+    const list = u.collections.slice(0, MAX_USED).map(one).join(', ') + (more > 0 ? ` and ${more} more` : '');
+    const lead = u.loads ? `Loaded by ${n} collection${n === 1 ? '' : 's'}` : `${n} collection${n === 1 ? ' names' : 's name'} ${esc(u.dep)} as a dependency`;
+    return `<br><span class="hint">${lead}: ${list}.</span>`;
+}
+
 function size(n) {
     if (n < 1024) return `${n} B`;
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -76,7 +94,7 @@ function fileRow(r) {
     return `<tr>
         <td class="name"><span class="fname"${r.unnamed ? ` title="${esc(r.cid)}"` : ''}>${esc(r.unnamed ? `Unnamed file ${short(r.cid)}` : r.name)}</span>${lab}
             <br><span class="hint">${where}${proj} · ${viewLink({ file: r.cid }, short(r.cid), `Link to this file: ${r.cid}`)}${r.codec ? ` · stored ${esc(r.codec)}` : ''}</span>
-            ${reg.state ? `<br><span class="hint reg reg-${reg.state}">${esc(reg.text)}</span>` : ''}</td>
+            ${reg.state ? `<br><span class="hint reg reg-${reg.state}">${esc(reg.text)}</span>` : ''}${usedByLine(r.cid)}</td>
         <td>${esc(chainNames(r.chains))}</td>
         <td class="r">${esc(size(r.size))}</td>
         <td class="r">${esc(day(r.time))}</td>

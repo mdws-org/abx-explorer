@@ -105,6 +105,36 @@
           }
         }
       }
+    },
+    "uses": {
+      "description": "The libraries each listed code collection names (dependencyCount and dependencyByIndex on its contract), read a batch of collections each run. Only collections that name at least one are kept. checkedAt is when the last pass over every collection finished, or null before the first. A dep is a registry name, or a contract the collection reads its library from.",
+      "type": "object",
+      "required": ["checkedAt", "collections"],
+      "properties": {
+        "checkedAt": { "anyOf": [{ "$ref": "#/$defs/time" }, { "type": "null" }] },
+        "collections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["chain", "address", "deps"],
+            "properties": {
+              "chain": { "type": "integer" },
+              "address": { "$ref": "#/$defs/address" },
+              "deps": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "anyOf": [
+                    { "required": ["name"], "properties": { "name": { "type": "string", "pattern": "^[!-~]{1,32}$" } } },
+                    { "required": ["contract"], "properties": { "contract": { "$ref": "#/$defs/address" } } }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

@@ -86,7 +86,16 @@
         }
 
         for (const f of files.values()) f.hay = haystack(f);
-        return { files, dirs, tops, registry: index.registry || { checkedAt: null, deps: [] } };
+        // Library name -> the collections that name it (index.uses), each once, Ethereum first then by address.
+        const uses = new Map();
+        const read = index.uses && Array.isArray(index.uses.collections) ? index.uses : null;
+        for (const c of (read ? read.collections : []).slice().sort((a, b) => a.chain - b.chain || (a.address < b.address ? -1 : 1))) {
+            for (const name of new Set((c.deps || []).map((d) => d.name).filter(Boolean))) {
+                if (!uses.has(name)) uses.set(name, []);
+                uses.get(name).push(`${c.chain}:${c.address}`);
+            }
+        }
+        return { files, dirs, tops, registry: index.registry || { checkedAt: null, deps: [] }, uses, usesRead: !!read };
     }
 
     const label = (f) => (f.lib ? `${f.lib.name} ${f.lib.version}` : null);
@@ -225,6 +234,18 @@
         return { state: 'listed', text: `The Art Blocks dependency registry lists ${lib.dep}, but does not point it at any ABX FS file yet.` };
     }
 
+    /** Which listed collections name the library this file is. `dep` is the registry name (null when the file
+        is no library), `collections` their keys, `read` whether the index holds those reads at all, and
+        `loads` whether the registry points that name at this very file: only then does a collection that
+        names the library get this file. */
+    function usedBy(model, file) {
+        const f = file.cid ? model.files.get(file.cid) : null;
+        const dep = f && f.lib && f.lib.dep ? f.lib.dep : null;
+        if (!dep) return { dep: null, loads: false, collections: [], read: model.usesRead };
+        const reg = ((model.registry && model.registry.deps) || []).find((d) => d.name === dep);
+        return { dep, loads: !!(reg && reg.fileCid && reg.fileCid === file.cid), collections: [...(model.uses.get(dep) || [])], read: model.usesRead };
+    }
+
     const MIME_EXT = {
         'application/javascript': 'js', 'text/javascript': 'js', 'text/html': 'html', 'text/css': 'css', 'text/plain': 'txt',
         'text/markdown': 'md', 'application/json': 'json', 'application/xml': 'xml', 'text/xml': 'xml', 'image/svg+xml': 'svg',
@@ -315,5 +336,5 @@
         return f ? row(f) : null;
     }
 
-    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, find, folder, folders, entries, drop, links, registryFor, mimeNames, folderByContents, CHAIN_NAMES };
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, find, folder, folders, entries, drop, links, registryFor, usedBy, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -25,6 +25,7 @@ export const T_DIR = '0x95a499379308bc77ef96c5f87e26f7ca68d7fff71e0730cfbe6406cc
 const SEL = {
   getEntries: '0xd63c1062', publishRange: '0x78b2b594', name: '0x06fdde03', tokenParamData: '0x84f6687f',
   depNames: '0x9532f2f4', depFileCid: '0x26182c51',
+  depCount: '0xd90f5df2', depByIndex: '0xcfc59afd', // dependencyCount(), dependencyByIndex(uint256) on a collection
 };
 const KEY_NAME = '61627866732e6e616d65'.padEnd(64, '0'); // "abxfs.name" as bytes32
 
@@ -38,7 +39,7 @@ export const FS_CHAINS = [
 export const REGISTRY_CHAIN = 1;
 
 const LOG_SPAN = 2_500_000, MIN_SPAN = 1_000, BATCH = 20, ENTRY_PAGE = 100, PUBLISH_PAGE = 100, MAX_TX_TRIES = 48;
-const MAX_NAME = 512, MAX_MIME = 128;
+const MAX_NAME = 512, MAX_MIME = 128, MAX_DEPS = 64;
 const HASH = /^0x[0-9a-f]{64}$/, ADDR = /^0x[0-9a-f]{40}$/;
 const ZERO = '0x' + '0'.repeat(64);
 
@@ -155,12 +156,12 @@ const bytes32Of = (s) => {
 /* ── state ───────────────────────────────────────────────────────────────── */
 
 export function emptyIndex() {
-  return { version: FILES_VERSION, generatedAt: new Date(0).toISOString(), chains: {}, dirs: [], files: [], projects: [], registry: { checkedAt: null, deps: [] } };
+  return { version: FILES_VERSION, generatedAt: new Date(0).toISOString(), chains: {}, dirs: [], files: [], projects: [], registry: { checkedAt: null, deps: [] }, uses: { checkedAt: null, collections: [] } };
 }
 
 /** The refresh's own bookkeeping, kept beside the index. */
 export function emptyState() {
-  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, lease: 0 };
+  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, usesAt: 0, lease: 0 };
 }
 
 /** Coerce a stored index or state back into shape, so a damaged file restarts cleanly instead of throwing every run. */
@@ -169,6 +170,7 @@ export function normalize(index, state) {
   for (const k of ['dirs', 'files', 'projects']) if (!Array.isArray(i[k])) i[k] = [];
   if (!i.chains || typeof i.chains !== 'object') i.chains = {};
   if (!i.registry || !Array.isArray(i.registry.deps)) i.registry = { checkedAt: null, deps: [] };
+  if (!i.uses || !Array.isArray(i.uses.collections)) i.uses = { checkedAt: null, collections: [] };
   const s = { ...emptyState(), ...(state && typeof state === 'object' ? state : {}) };
   for (const k of ['pendingTx', 'pendingDirs']) if (!Array.isArray(s[k])) s[k] = [];
   for (const k of ['span', 'partial']) if (!s[k] || typeof s[k] !== 'object' || Array.isArray(s[k])) s[k] = {};
@@ -362,8 +364,65 @@ async function readRegistry(io, index) {
   index.registry = { checkedAt: new Date(io.now() * 1000).toISOString(), deps };
 }
 
-/** One refresh pass. Mutates `index` and `state` as it goes, so whatever was read before the budget ran out is kept. */
-export async function refreshFiles(io, index, state) {
+/** One dependencyByIndex reply, (resolution, ref): a registry name ({ name }) or a contract ({ contract }).
+    Null for anything else, which the caller treats as not read. */
+export function decodeDependency(h) {
+  const x = String(h || '').replace(/^0x/, '').toLowerCase();
+  if (x.length < 128 || /[^0-9a-f]/.test(x)) return null;
+  const kind = x.slice(0, 64), ref = x.slice(64, 128);
+  if (/^0{63}1$/.test(kind)) return { contract: `0x${ref.slice(0, 40)}` };
+  if (!/^0{64}$/.test(kind)) return null;
+  const name = utf8(ref.replace(/(00)+$/, ''));
+  return name && /^[\x21-\x7e]{1,32}$/.test(name) ? { name } : null;
+}
+
+/** Which libraries each code collection names. One chain's next BATCH collections a run, so a pass over the
+    whole list takes several runs; `uses.checkedAt` is when the last pass finished. `collections` is the
+    list of { chain, address } to read. A collection is kept only while it names something; a read that
+    fails for one collection leaves what was known about it, and a batch that fails throws before anything
+    moves, so the same collections are read again next run. */
+export async function readUses(io, index, state, collections) {
+  const list = (collections || []).filter((c) => c && Number.isInteger(c.chain) && ADDR.test(c.address))
+    .sort((a, b) => a.chain - b.chain || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+  if (!list.length || io.left() < 2) return;
+  const at = Number.isInteger(state.usesAt) && state.usesAt >= 0 && state.usesAt < list.length ? state.usesAt : 0;
+  const chain = list[at].chain;
+  const part = [];
+  for (let i = at; i < list.length && part.length < BATCH && list[i].chain === chain; i++) part.push(list[i]);
+  const counts = await io.batch(chain, part.map((c) => ethCall(c.address, SEL.depCount)));
+  const read = new Map(); // address -> its deps now, or null to keep what was known
+  const calls = [];
+  part.forEach((c, j) => {
+    const r = counts[j] || { error: 'missing' };
+    // A contract without dependencyCount names nothing.
+    if (r.error) { read.set(c.address, io.isRevert(r.error) ? [] : null); return; }
+    const v = String(r.result || '');
+    const n = /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v) <= 100000n ? Number(BigInt(v)) : null;
+    if (n === null) { read.set(c.address, null); return; }
+    const entry = { deps: new Array(Math.min(n, MAX_DEPS)).fill(null), ok: true };
+    read.set(c.address, entry);
+    for (let i = 0; i < entry.deps.length; i++) calls.push({ entry, i, req: ethCall(c.address, SEL.depByIndex + i.toString(16).padStart(64, '0')) });
+  });
+  const complete = await batched(io, chain, calls, (c, r) => {
+    const d = r.error ? null : decodeDependency(r.result);
+    if (d) c.entry.deps[c.i] = d; else c.entry.ok = false;
+  });
+  if (!complete) return; // out of budget part way: read these again next run
+  const by = new Map(index.uses.collections.map((u) => [`${u.chain}:${u.address}`, u]));
+  for (const [address, got] of read) {
+    const deps = Array.isArray(got) ? got : got && got.ok ? got.deps : null;
+    if (deps === null) continue;
+    if (deps.length) by.set(`${chain}:${address}`, { chain, address, deps }); else by.delete(`${chain}:${address}`);
+  }
+  index.uses.collections = [...by.values()].sort((a, b) => a.chain - b.chain || (a.address < b.address ? -1 : 1));
+  const next = at + part.length;
+  if (next >= list.length) index.uses.checkedAt = new Date(io.now() * 1000).toISOString();
+  state.usesAt = next >= list.length ? 0 : next;
+}
+
+/** One refresh pass. Mutates `index` and `state` as it goes, so whatever was read before the budget ran out is kept.
+    `collections` is the code collections whose dependency lists are read (readUses). */
+export async function refreshFiles(io, index, state, collections = []) {
   let current = true;
   // The first chain read rotates each run, so a short budget cannot leave the same chains behind every hour.
   const turn = Number.isInteger(state.turn) ? state.turn % FS_CHAINS.length : 0;
@@ -376,6 +435,7 @@ export async function refreshFiles(io, index, state) {
   try { await readSenders(io, index, state); } catch (e) { if (io.isFatal(e)) throw e; console.warn('files: senders', e.message); }
   try { await readProjects(io, index, state); } catch (e) { if (io.isFatal(e)) throw e; console.warn('files: projects', e.message); }
   try { await readRegistry(io, index); } catch (e) { if (io.isFatal(e)) throw e; console.warn('files: registry', e.message); }
+  try { await readUses(io, index, state, collections); } catch (e) { if (io.isFatal(e)) throw e; console.warn('files: uses', e.message); }
   // generatedAt is when every chain's logs were last read up to its confirmed head, so its age is how far
   // behind the index is: a stalled chain leaves it where it was, and the daily live check reports the age.
   if (current) index.generatedAt = new Date(io.now() * 1000).toISOString();

@@ -27,7 +27,7 @@
 import { validateEntry, factsOnlyEntry } from './validate.js';
 import { scanList, ownerCounts, buildOwnersIndex, collectionKey } from './owners.js';
 import { pickCopies, copyBatch, COPY_RESERVE } from './copies.js';
-import { refreshFiles, normalize as normalizeFiles, emptyState as emptyFilesState } from './files.js';
+import { refreshFiles, normalize as normalizeFiles, emptyState as emptyFilesState, FS_CHAINS } from './files.js';
 
 const CHAINS = [
   { id: 1, name: 'Ethereum', confirm: 12 },
@@ -629,6 +629,22 @@ const DEFAULTS = {
 
 /* ── ABX FS file index (files.js does the work; this supplies the reads and the storage) ── */
 
+/** The listed code collections on the chains the file index reads, for its dependency reads. A list that
+    cannot be read is empty: those reads then wait for the next run, and what files.json holds is kept. */
+async function codeCollections(env) {
+  try {
+    const obj = await env.BUCKET.get('contracts.json');
+    const data = obj ? await obj.json() : null;
+    const chains = new Set(FS_CHAINS.map((c) => c.id));
+    return (data && Array.isArray(data.contracts) ? data.contracts : [])
+      .filter((c) => c && chains.has(c.chainId) && typeof c.kind === 'string' && c.kind.endsWith('code') && typeof c.address === 'string')
+      .map((c) => ({ chain: c.chainId, address: c.address.toLowerCase() }));
+  } catch (e) {
+    console.warn('files: collection list', e.message);
+    return [];
+  }
+}
+
 async function refreshFileIndex(env, b, st) {
   // No files.json yet starts a new index; one that cannot be read or parsed stops the run, so a passing
   // R2 or parse failure never replaces the published index with an empty one.
@@ -649,7 +665,7 @@ async function refreshFileIndex(env, b, st) {
     isRevert,
   };
   try {
-    await refreshFiles(io, index, st);
+    await refreshFiles(io, index, st, await codeCollections(env));
   } finally {
     // The queues go first: a queue entry whose record is missing from the index is harmless (the record is
     // read again from its log), while a record whose queue entry is lost would never get its entries or uploader.
