@@ -14,6 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRC, OUT = HERE / "web", HERE / "site"
 FILES = ["index.html", "mint.html", "favicon.svg", "app.js", "depends.js", "mints.js", "mint.js", "style.css", "theme.js", "publicsans.woff2",
+         "files.js", "files-ui.js", "libraries.js", "vendor/keccak.js", "vendor/abxfs/abxfs.js", "vendor/abxfs/abxfs_bg.wasm",
          "contracts.json", "news.json", "ours.json"]
 GENERATED = {"contracts.json", "ours.json"}
 
@@ -26,6 +27,7 @@ def build():
         if not (SRC / name).exists() and name in GENERATED:
             print(f"skipped {name}: not generated yet (see README, 'Run it locally')")
             continue
+        (OUT / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile((SRC / name).resolve(), OUT / name)
     if (SRC / "img").exists():
         shutil.copytree(SRC / "img", OUT / "img")

@@ -27,6 +27,7 @@
 import { validateEntry, factsOnlyEntry } from './validate.js';
 import { scanList, ownerCounts, buildOwnersIndex, collectionKey } from './owners.js';
 import { pickCopies, copyBatch, COPY_RESERVE } from './copies.js';
+import { refreshFiles, normalize as normalizeFiles, emptyState as emptyFilesState } from './files.js';
 
 const CHAINS = [
   { id: 1, name: 'Ethereum', confirm: 12 },
@@ -102,6 +103,31 @@ async function rpc(env, b, chain, method, params) {
 const pad = (a) => a.slice(2).toLowerCase().padStart(64, '0');
 const word = (n) => BigInt(n).toString(16).padStart(64, '0');
 const words = (hex) => (hex && hex.length > 2 ? hex.slice(2, 2 + 64 * 16).match(/.{64}/g) || [] : []).map((w) => BigInt(`0x${w}`));
+
+/** A JSON-RPC batch: one subrequest, one {result} or {error} per call, in call order. */
+async function rpcBatch(env, b, chain, calls) {
+  let r;
+  try {
+    r = await b.fetch(`https://services.abx.io/v1/rpc/${chain}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${env.ABX_KEY}` },
+      body: JSON.stringify(calls.map((c, id) => ({ jsonrpc: '2.0', id, method: c.method, params: c.params }))),
+    });
+  } catch (e) {
+    if (e instanceof OutOfBudget) throw e;
+    throw new RpcDown(`batch on ${chain}: ${e.message}`);
+  }
+  if (!r.ok) throw new RpcDown(`batch on ${chain}: HTTP ${r.status}`);
+  const j = await r.json();
+  if (!Array.isArray(j)) throw new RpcDown(`batch on ${chain}: not a list`);
+  const byId = new Map(j.map((x) => [x && x.id, x]));
+  return calls.map((_, id) => {
+    const x = byId.get(id);
+    return x && 'result' in x ? { result: x.result } : { error: (x && x.error) || 'missing' };
+  });
+}
+
+const isRevert = (err) => !!err && typeof err === 'object' && (err.code === 3 || /execution reverted/i.test(String(err.message || '')));
 
 /** eth_call: null when the call reverts or returns nothing; RpcDown when the RPC itself failed. */
 async function call(env, b, chain, to, data) {
@@ -598,7 +624,39 @@ const DEFAULTS = {
   'state/collections.json': { lastBlock: {}, queue: [], cursor: 0, lastSuccess: null, lease: 0 },
   'state/news.json': { seenReleases: [], alerts: {}, lease: 0 },
   'state/abx-owners.json': { collections: {}, unlisted: [], listed: 0, publishedAt: null },
+  'state/files.json': emptyFilesState(),
 };
+
+/* ── ABX FS file index (files.js does the work; this supplies the reads and the storage) ── */
+
+async function refreshFileIndex(env, b, st) {
+  // No files.json yet starts a new index; one that cannot be read or parsed stops the run, so a passing
+  // R2 or parse failure never replaces the published index with an empty one.
+  const obj = await env.BUCKET.get('files.json');
+  const stored = obj ? await obj.json() : null;
+  const { index, state } = normalizeFiles(stored, st);
+  Object.assign(st, state);
+  const io = {
+    rpc: (chain, method, params) => rpc(env, b, chain, method, params),
+    batch: (chain, calls) => rpcBatch(env, b, chain, calls),
+    call: (chain, to, data) => call(env, b, chain, to, data),
+    left: () => b.left(),
+    now,
+    isFatal: (e) => e instanceof OutOfBudget,
+    // Any failed eth_getLogs is retried over a smaller range: providers answer an oversized one with an error
+    // body, a 413 or a timeout alike. The span grows back after each good read.
+    isRangeError: (e) => !(e instanceof OutOfBudget),
+    isRevert,
+  };
+  try {
+    await refreshFiles(io, index, st);
+  } finally {
+    // The queues go first: a queue entry whose record is missing from the index is harmless (the record is
+    // read again from its log), while a record whose queue entry is lost would never get its entries or uploader.
+    await saveState(env, 'state/files.json', st);
+    await env.BUCKET.put('files.json', JSON.stringify(index), { httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=300' } });
+  }
+}
 
 async function loadState(env, key) {
   let s = {};
@@ -640,6 +698,10 @@ export default {
         try { await checkHealth(env, b, st, coll); } catch (e) { console.warn('health check failed', e.message); }
         await refreshNews(env, b, st);
         try { await ensureFeed(env); } catch (e) { console.warn('feed write failed', e.message); }
+      });
+      // The file index takes what the news run left of this run's subrequests.
+      await leased(env, 'state/files.json', async (st) => {
+        try { await refreshFileIndex(env, b, st); } catch (e) { console.warn('file index stopped', e.message); }
       });
     } else {
       await leased(env, 'state/collections.json', async (st) => {

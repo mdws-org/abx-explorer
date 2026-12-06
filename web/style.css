@@ -566,7 +566,67 @@ dialog { max-width: 720px; }
 @media (hover: hover) { .site-footer a:hover { color: var(--accent); } }
 .site-footer .provenance { max-width: 46em; margin: 0 auto 1.2rem; }
 
+/* Files: catalogue, search results, and the drop check. */
+.dim { color: var(--ink-soft); }
+.files-table td.links { white-space: nowrap; font-size: 0.82rem; }
+.files-table th + th, .files-table td + td { padding-left: 22px; }
+#fq { width: min(380px, 100%); }
+.files-table a { color: var(--ink); border-bottom: 1px solid var(--rule); }
+@media (hover: hover) { .files-table a:hover, .drop a:hover { color: var(--accent); } }
+.files-table .fname, .drop .fname { color: var(--title); overflow-wrap: anywhere; }
+.files-table .hint { margin: 2px 0 0; font-size: 0.78rem; }
+.files-table .reg-points { color: var(--ink); }
+.tag {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    padding: 0 5px;
+    margin-left: 4px;
+    white-space: nowrap;
+}
+button.fold {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--title);
+    text-align: left;
+    cursor: pointer;
+}
+button.fold::before { content: "+ "; color: var(--ink-soft); }
+button.fold[aria-expanded="true"]::before { content: "− "; }
+@media (hover: hover) { button.fold:hover { color: var(--accent); } }
+.files-table tr.entries td { padding-top: 0; white-space: normal; }
+.tree { list-style: none; margin: 4px 0 0; padding: 0 0 0 14px; border-left: 1px solid var(--rule); font-size: 0.85rem; }
+.tree li { padding: 3px 0; }
+.tree .hint { display: inline; margin: 0 0 0 6px; font-size: 0.78rem; }
+.drop {
+    margin: 18px 0 0;
+    padding: 14px 16px;
+    border: 1px dashed var(--rule);
+    font-size: 0.875rem;
+}
+.drop.over { border-color: var(--ink); }
+.drop p { margin: 0; }
+.drop .pick { cursor: pointer; color: var(--ink); border-bottom: 1px solid var(--rule); background: none; border-top: 0; border-left: 0; border-right: 0; padding: 0; font: inherit; }
+@media (hover: hover) { .drop .pick:hover { color: var(--accent); } }
+.drop a { color: var(--ink); border-bottom: 1px solid var(--rule); text-decoration: none; }
+.url-form { display: flex; gap: 14px; align-items: baseline; margin-top: 8px; }
+/* css-touch-lint: allow (16px under pointer: coarse at the end of this file) */
+.url-form input {
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+    padding: 4px 0;
+    font: inherit;
+    font-size: 0.875rem;
+    width: min(420px, 100%);
+}
+#f-drop-out > p { margin-top: 10px; }
+
 /* Touch screens: 16px keeps iOS Safari from zooming the page when the search box is tapped. */
 @media (pointer: coarse) {
-    .controls input { font-size: 16px; }
+    .controls input, .url-form input { font-size: 16px; }
 }

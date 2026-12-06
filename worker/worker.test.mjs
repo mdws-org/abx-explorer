@@ -99,6 +99,52 @@ test('feed: characters XML 1.0 forbids are dropped', async () => {
   assert.doesNotMatch(feed, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
 });
 
+// The hourly run's file index: a run with nothing new keeps what the index held and still passes the schema.
+test('published files: an hourly run rewrites files.json that passes the schema and keeps its folders', async () => {
+  const { checkData } = await import('../tools/check-data.mjs');
+  const seed = JSON.parse(readFileSync(new URL('../tools/files-cases.json', import.meta.url), 'utf8')).index;
+  const R2 = bucket({ 'files.json': seed });
+  stubFetch();
+  await run(R2, HOURLY);
+  const out = R2.json('files.json');
+  assert.ok(out, 'the run published no files.json');
+  assert.deepEqual(checkData('files', out), []);
+  assert.equal(out.dirs.length, seed.dirs.length);
+  assert.equal(out.files.length, seed.files.length);
+  assert.notEqual(out.generatedAt, seed.generatedAt, 'generatedAt was not moved on');
+  assert.ok(R2.json('state/files.json'), 'the run saved no state');
+});
+
+test('published files: a files.json that cannot be read is left as it was, not replaced by an empty index', async () => {
+  const seed = JSON.parse(readFileSync(new URL('../tools/files-cases.json', import.meta.url), 'utf8')).index;
+  const R2 = bucket({ 'files.json': seed });
+  const get = R2.get;
+  R2.get = async (k) => { if (k === 'files.json') throw new Error('R2 is having a moment'); return get(k); };
+  stubFetch();
+  await run(R2, HOURLY);
+  assert.deepEqual(R2.json('files.json'), seed);
+});
+
+test('published files: logs that carry no blockTimestamp leave the chain cursor where it was', async () => {
+  const seed = JSON.parse(readFileSync(new URL('../tools/files-cases.json', import.meta.url), 'utf8')).index;
+  const R2 = bucket({ 'files.json': seed });
+  const at = seed.chains['8453'].block;
+  const log = {
+    address: '0x8b6077a1d6953d96687005b9408d56a655b4d155', blockNumber: '0x' + (at + 5).toString(16), transactionHash: '0x' + 'e'.repeat(64),
+    topics: ['0xf724545738e44cca2afa0fcd8e7ed3c6b86a8958788edf2ab2c2c10f8f284650', '0x' + 'c'.repeat(64)], data: '0x',
+  };
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://services.abx.io/')) return reply('', 404);
+    const body = JSON.parse(init.body);
+    const one = (m) => ({ jsonrpc: '2.0', id: m.id, result: m.method === 'eth_blockNumber' ? '0x' + (at + 1000).toString(16) : m.method === 'eth_getLogs' && String(url).endsWith('/8453') ? [log] : m.method === 'eth_getLogs' ? [] : '0x' });
+    return reply(Array.isArray(body) ? body.map(one) : one(body));
+  };
+  await run(R2, HOURLY);
+  const out = R2.json('files.json');
+  assert.equal(out.chains['8453'].block, at);
+  assert.equal(out.files.length, seed.files.length);
+});
+
 // The files the page and find3r read must keep the shape in schema/, whatever the run changed.
 test('published files: a quarter-hour run writes contracts.json and abx-owners.json that pass the schemas', async () => {
   const { checkData } = await import('../tools/check-data.mjs');

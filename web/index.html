@@ -2,7 +2,7 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; frame-src https: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; frame-src https: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="description" content="Every collection deployed with ABX, the open protocol from Art Blocks, plus a running log of ABX releases." />
         <meta name="color-scheme" content="dark light" />
@@ -96,9 +96,39 @@
                 <p class="disclose" id="gal-note"></p>
             </section>
 
+            <section id="files" aria-labelledby="files-h">
+                <div class="sec-head">
+                    <h2 id="files-h"><span class="num">4</span>Files</h2>
+                    <span class="sec-aside" id="files-count" role="status"></span>
+                </div>
+                <p class="disclose">Every file and folder stored on ABX FS, the Art Blocks file store, on Ethereum, Base, Arbitrum and Robinhood Chain, read from the chain. A file has a name only inside a folder; JS libraries are also named by matching their bytes to the Art Blocks dependency registry.</p>
+                <div class="controls" role="search">
+                    <input id="fq" type="search" placeholder="Search file name, library, CID, project or uploader" aria-label="Search files" />
+                    <span class="chips"><button class="chip" id="f-unnamed" type="button" aria-pressed="false">Show unnamed files</button></span>
+                </div>
+                <div class="drop" id="f-drop">
+                    <p>Is it on chain? Drop a file or folder here, or
+                        <label class="pick">choose a file<input id="f-file" type="file" multiple hidden /></label>,
+                        <label class="pick">choose a folder<input id="f-folder" type="file" webkitdirectory hidden /></label>,
+                        or check a URL:</p>
+                    <form id="f-url-form" class="url-form">
+                        <input id="f-url" type="url" placeholder="https://…" aria-label="URL of a file to check" />
+                        <button type="submit" class="pick">Check</button>
+                    </form>
+                    <div id="f-drop-out" role="status"></div>
+                </div>
+                <div class="table-wrap">
+                    <table class="dir files-table">
+                        <thead id="f-head"></thead>
+                        <tbody id="f-rows"></tbody>
+                    </table>
+                </div>
+                <button class="more" id="f-more" type="button" hidden>More</button>
+            </section>
+
             <section id="ours" aria-labelledby="ours-h">
                 <div class="sec-head">
-                    <h2 id="ours-h"><span class="num">4</span>Minted here</h2>
+                    <h2 id="ours-h"><span class="num">5</span>Minted here</h2>
                     <span class="sec-aside" id="ours-wallet"></span>
                 </div>
                 <p class="disclose">Free mints collected by this page&rsquo;s wallet, with gas paid by ABX sponsorship.</p>
@@ -137,5 +167,8 @@
         <script src="depends.js"></script>
         <script src="mints.js"></script>
         <script src="app.js"></script>
+        <script src="files.js"></script>
+        <script src="libraries.js"></script>
+        <script type="module" src="files-ui.js"></script>
     </body>
 </html>
