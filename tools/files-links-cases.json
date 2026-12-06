@@ -1,0 +1,40 @@
+{
+  "_comment": "Cases for the Files section's shareable links: what an address asks the page to show (parse), and the address the page writes for what it shows (build). Run by tools/files.test.mjs against web/files.js. Written before the code. A `view` is {q, file, folder}: at most one of file and folder is set; q is the search text. The index used by `find` is the `index` of tools/files-cases.json.",
+  "parse": [
+    { "name": "no query shows the catalogue", "search": "", "view": { "q": "", "file": null, "folder": null } },
+    { "name": "a search", "search": "?q=p5", "view": { "q": "p5", "file": null, "folder": null } },
+    { "name": "a search with a space, either encoding", "search": "?q=p5+1.9", "view": { "q": "p5 1.9", "file": null, "folder": null } },
+    { "name": "a search with %20", "search": "?q=three%200.160", "view": { "q": "three 0.160", "file": null, "folder": null } },
+    { "name": "one file by its CID", "search": "?file=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null } },
+    { "name": "a CID in capitals is read as lower case", "search": "?file=0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null } },
+    { "name": "one folder by its CID", "search": "?folder=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "view": { "q": "", "file": null, "folder": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" } },
+    { "name": "a file value that is not a CID is ignored", "search": "?file=p5.min.js", "view": { "q": "", "file": null, "folder": null } },
+    { "name": "a short CID is ignored", "search": "?file=0xaaaa", "view": { "q": "", "file": null, "folder": null } },
+    { "name": "a file value carrying markup is ignored", "search": "?file=%3Cscript%3Ealert(1)%3C/script%3E", "view": { "q": "", "file": null, "folder": null } },
+    { "name": "file wins over folder and over q", "search": "?q=p5&folder=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb&file=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null } },
+    { "name": "folder wins over q", "search": "?q=p5&folder=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "view": { "q": "", "file": null, "folder": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" } },
+    { "name": "a search is cut at 200 characters", "search": "?q=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "qLength": 200 },
+    { "name": "other parameters are left alone", "search": "?utm_source=x&q=regl", "view": { "q": "regl", "file": null, "folder": null } },
+    { "name": "an address that cannot be decoded shows the catalogue", "search": "?q=%E0%A4%A", "view": { "q": "", "file": null, "folder": null } }
+  ],
+  "build": [
+    { "name": "the catalogue has no query", "view": { "q": "", "file": null, "folder": null }, "link": "#files" },
+    { "name": "a search", "view": { "q": "p5", "file": null, "folder": null }, "link": "?q=p5#files" },
+    { "name": "a search with a space and a symbol", "view": { "q": "three 0.160 & more", "file": null, "folder": null }, "link": "?q=three+0.160+%26+more#files" },
+    { "name": "one file", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "link": "?file=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#files" },
+    { "name": "one folder", "view": { "q": "", "file": null, "folder": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }, "link": "?folder=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#files" },
+    { "name": "search text is trimmed", "view": { "q": "  p5  ", "file": null, "folder": null }, "link": "?q=p5#files" }
+  ],
+  "roundTrip": [
+    { "name": "what is built parses back to the same view", "views": [
+      { "q": "p5 1.9.0", "file": null, "folder": null },
+      { "q": "a+b=c&d #e ?f", "file": null, "folder": null },
+      { "q": "", "file": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", "folder": null },
+      { "q": "", "file": null, "folder": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef" }
+    ] }
+  ],
+  "find": [
+    { "name": "a file that is in the index is found by its CID, named or not", "which": "everyFile" },
+    { "name": "a CID the index does not have finds nothing", "cid": "0x00000000000000000000000000000000000000000000000000000000000000ff", "found": false }
+  ]
+}
