@@ -1,0 +1,100 @@
+{
+  "$comment": "Cases for web/files.js, written before it. `index` and `libraries` are a small files.json and libraries.json in the shapes of schema/files.schema.json and web/libraries.json; the hashes are real (read from Ethereum, Base, Arbitrum and Robinhood Chain on 2026-12-06), the set is cut down. `search` cases: a query and options in, the files the search lists out, by name (or label for an unnamed file). `folders` cases: the catalogue with no query. `drop` cases: what the page computed from a dropped file (keccak256 of its bytes and its as-stored ABX FS CID from the planner) in, the matching file out. `links` cases: the three addresses for a result. `registry` cases: what the result row says about the Art Blocks dependency registry. `live` cases are checked against the chain by tools/check-files.mjs, not by the unit runner.",
+  "index": {
+    "version": 1,
+    "generatedAt": "2026-12-06T14:00:00Z",
+    "chains": { "1": { "block": 26571698 }, "8453": { "block": 66881482 }, "42161": { "block": 530805581 }, "4663": { "block": 131509418 } },
+    "dirs": [
+      { "chain": 1, "cid": "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "block": 26400000, "time": 1763700000, "from": "0x00000000000000000000000000000000000ab500", "entries": [
+        { "name": "p5-1.0.0.min.js", "cid": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0", "dir": false },
+        { "name": "p5-1.9.0.min.js", "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "dir": false },
+        { "name": "three-0.160.0.min.js", "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8", "dir": false }
+      ] },
+      { "chain": 8453, "cid": "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "block": 60000000, "time": 1763700500, "from": "0x00000000000000000000000000000000000ab500", "entries": [
+        { "name": "p5-1.0.0.min.js", "cid": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0", "dir": false },
+        { "name": "p5-1.9.0.min.js", "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "dir": false },
+        { "name": "three-0.160.0.min.js", "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8", "dir": false }
+      ] },
+      { "chain": 8453, "cid": "0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "block": 61000000, "time": 1764000000, "from": "0x98f1000000000000000000000000000000000001", "entries": [
+        { "name": "index.html", "cid": "0x1111111111111111111111111111111111111111111111111111111111111111", "dir": false },
+        { "name": "img", "cid": "0x2222222222222222222222222222222222222222222222222222222222222222", "dir": true }
+      ] },
+      { "chain": 8453, "cid": "0x2222222222222222222222222222222222222222222222222222222222222222", "block": 60999999, "time": 1763999990, "from": "0x98f1000000000000000000000000000000000001", "entries": [
+        { "name": "logo.svg", "cid": "0x3333333333333333333333333333333333333333333333333333333333333333", "dir": false }
+      ] }
+    ],
+    "files": [
+      { "chain": 1, "cid": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0", "mime": "application/javascript", "size": 160000, "codec": "gzip", "outputHash": "0x0000000000000000000000000000000000000000000000000000000000000a01", "block": 26399990, "time": 1763699990, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 1, "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "mime": "application/javascript", "size": 243275, "codec": "gzip", "outputHash": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "block": 26399991, "time": 1763699991, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 1, "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8", "mime": "application/javascript", "size": 170000, "codec": "gzip", "outputHash": "0x0000000000000000000000000000000000000000000000000000000000000a02", "block": 26399992, "time": 1763699992, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 8453, "cid": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0", "mime": "application/javascript", "size": 160000, "codec": "gzip", "outputHash": "0x0000000000000000000000000000000000000000000000000000000000000a01", "block": 59999990, "time": 1763700490, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 8453, "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "mime": "application/javascript", "size": 243275, "codec": "gzip", "outputHash": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "block": 59999991, "time": 1763700491, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 8453, "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8", "mime": "application/javascript", "size": 170000, "codec": "gzip", "outputHash": "0x0000000000000000000000000000000000000000000000000000000000000a02", "block": 59999992, "time": 1763700492, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 42161, "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "mime": "application/javascript", "size": 243275, "codec": "gzip", "outputHash": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "block": 520800000, "time": 1763700600, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 4663, "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "mime": "application/javascript", "size": 243275, "codec": "gzip", "outputHash": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "block": 111200000, "time": 1763700700, "from": "0x00000000000000000000000000000000000ab500" },
+      { "chain": 8453, "cid": "0x1111111111111111111111111111111111111111111111111111111111111111", "mime": "text/html", "size": 900, "codec": null, "outputHash": null, "block": 60999990, "time": 1763999980, "from": "0x98f1000000000000000000000000000000000001" },
+      { "chain": 8453, "cid": "0x3333333333333333333333333333333333333333333333333333333333333333", "mime": "image/svg+xml", "size": 400, "codec": null, "outputHash": null, "block": 60999991, "time": 1763999981, "from": "0x98f1000000000000000000000000000000000001" },
+      { "chain": 8453, "cid": "0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75", "mime": "image/png", "size": 5000, "codec": null, "outputHash": null, "block": 62000000, "time": 1764100000, "from": "0x5555555555555555555555555555555555555555" },
+      { "chain": 8453, "cid": "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a", "mime": "application/javascript", "size": 1029097, "codec": null, "outputHash": null, "block": 62000001, "time": 1764100001, "from": "0x5555555555555555555555555555555555555555" }
+    ],
+    "projects": [
+      { "chain": 8453, "org": "0x6cb8000000000000000000000000000000000693", "orgName": "TheBenMeadows", "token": "1", "name": "ABX Explorer", "version": 1, "cid": "0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "publisher": "0x98f1000000000000000000000000000000000001", "time": 1764000100 }
+    ],
+    "registry": { "checkedAt": "2026-12-06T14:00:00Z", "deps": [
+      { "name": "p5@1.0.0", "fileCid": null },
+      { "name": "p5@1.9.0", "fileCid": null },
+      { "name": "three@0.160.0", "fileCid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8" }
+    ] }
+  },
+  "libraries": {
+    "version": 1,
+    "libraries": [
+      { "name": "p5", "version": "1.9.0", "dep": "p5@1.9.0", "npm": "p5@1.9.0/lib/p5.min.js", "keccak": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "cid": "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a" },
+      { "name": "three", "version": "0.160.0", "dep": "three@0.160.0", "npm": "three@0.160.0/build/three.min.js", "keccak": "0x0000000000000000000000000000000000000000000000000000000000000a02", "cid": "0x00000000000000000000000000000000000000000000000000000000000c0002" },
+      { "name": "tone", "version": "14.8.15", "dep": "tone@14.8.15", "npm": "tone@14.8.15/build/Tone.js", "keccak": "0x0000000000000000000000000000000000000000000000000000000000000a03", "cid": "0x00000000000000000000000000000000000000000000000000000000000c0003" }
+    ]
+  },
+  "search": [
+    { "name": "a library name finds both versions and nothing else", "query": "p5", "includes": ["p5-1.9.0.min.js", "p5-1.0.0.min.js"], "excludes": ["three-0.160.0.min.js", "index.html", "logo.svg"] },
+    { "name": "name and version: the exact version comes first", "query": "p5 1.9", "first": "p5-1.9.0.min.js" },
+    { "name": "case does not matter", "query": "P5-1.9.0", "first": "p5-1.9.0.min.js" },
+    { "name": "a CID prefix finds the file", "query": "0x844bec", "first": "p5-1.9.0.min.js" },
+    { "name": "the same file on four chains is one result naming all four", "query": "p5-1.9.0", "first": "p5-1.9.0.min.js", "firstChains": [1, 8453, 42161, 4663], "count": { "p5-1.9.0.min.js": 1 } },
+    { "name": "a file in a project folder is found by the project's name", "query": "ABX Explorer", "includes": ["index.html", "img/logo.svg"] },
+    { "name": "a file in a project folder is found by the org's name", "query": "TheBenMeadows", "includes": ["index.html"] },
+    { "name": "an uploader address finds that uploader's files", "query": "0x98f1000000000000000000000000000000000001", "includes": ["index.html", "img/logo.svg"], "excludes": ["p5-1.9.0.min.js"] },
+    { "name": "a nested file is listed by its path inside the top folder", "query": "logo", "first": "img/logo.svg" },
+    { "name": "a file with no name and no library match is hidden by default", "query": "image/png", "excludes": ["0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75"] },
+    { "name": "the same file is listed when unnamed files are shown", "query": "image/png", "showUnnamed": true, "includes": ["0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75"] },
+    { "name": "an unnamed file that matches a library by CID is shown, under the library's name", "query": "p5", "includes": ["p5 1.9.0"] },
+    { "name": "a library match is labelled on a named file too", "query": "p5-1.9.0", "firstLabel": "p5 1.9.0" },
+    { "name": "an empty query lists nothing (the catalogue shows instead)", "query": "   ", "count": {} }
+  ],
+  "folders": [
+    { "name": "top folders only, newest first; a folder that is an entry of another is not a top folder", "order": ["0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d"] },
+    { "name": "the same folder on two chains is one row naming both", "cid": "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "chains": [1, 8453], "fileCount": 3 },
+    { "name": "a published folder carries its project and org names", "cid": "0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "project": "ABX Explorer", "org": "TheBenMeadows", "version": 1, "fileCount": 2 }
+  ],
+  "drop": [
+    { "name": "a file stored gzip-encoded is found by keccak256 of the plain bytes", "keccak": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7", "cid": "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a", "found": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"] },
+    { "name": "a file stored as is is found by its CID", "keccak": "0x320cff0aad480ceeba42d3984500f4204c939927074cf7293f95b283cf773f91", "cid": "0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75", "found": ["0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75"] },
+    { "name": "a file that is not on ABX FS finds nothing", "keccak": "0x00000000000000000000000000000000000000000000000000000000deadbeef", "cid": "0x00000000000000000000000000000000000000000000000000000000deadbeef", "found": [] }
+  ],
+  "links": [
+    { "name": "a file inside a folder", "chain": 1, "root": "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "path": "p5-1.9.0.min.js", "abx": "https://fs.abx.io/g/cid/1/0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d/p5-1.9.0.min.js", "mirror": "https://fs.abx.thebenmeadows.com/?chain=1&root=0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "viewer": "https://r1-mdg4of3f3ruvj26d3tcfixmsubgvucpl3ci3warthwk3udbz7iwq.fromchain.dynv6.net/p5-1.9.0.min.js" },
+    { "name": "a file with no folder", "chain": 8453, "root": "0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75", "path": "", "abx": "https://fs.abx.io/g/cid/8453/0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75", "mirror": "https://fs.abx.thebenmeadows.com/?chain=8453&root=0xa89928a813a70df34910dae8c23f3d9ef95087678671b51192c4973910364e75", "viewerPrefix": "https://r8453-" },
+    { "name": "a path with a space and a subfolder is encoded per segment", "chain": 8453, "root": "0x1f40ae9d66000000000000000000000000000000000000000000000000000001", "path": "img/my logo.svg", "abxSuffix": "/img/my%20logo.svg" }
+  ],
+  "registry": [
+    { "name": "listed in the registry but not pointing at ABX FS (the state on 2026-12-06)", "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "state": "listed", "says": ["p5@1.9.0", "not"] },
+    { "name": "the registry points at this file", "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8", "state": "points", "says": ["three@0.160.0"] },
+    { "name": "a library the registry does not list", "libraryDep": "tone@14.8.15", "state": "absent", "says": ["tone@14.8.15"] },
+    { "name": "a file that is no library has no registry line", "cid": "0x1111111111111111111111111111111111111111111111111111111111111111", "state": null },
+    { "name": "a registry never read says so instead of guessing", "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "registryUnread": true, "state": "unknown" }
+  ],
+  "live": [
+    { "name": "the AB500 folder on Ethereum lists the 13 libraries by name", "chain": 1, "cid": "0x60cdc71765dc6954ebc3dcc4545d92a04d5a09ebd891bb02333d95ba0c39fa2d", "names": ["aframe-1.2.0.min.js", "babylon-5.0.0.min.js", "p5-1.0.0.min.js", "p5-1.9.0.min.js", "paper-0.12.15.min.js", "processing-1.4.6.min.js", "regl-2.1.0.min.js", "three-0.124.0.min.js", "three-0.160.0.min.js", "three-0.167.0.module.min.js", "tone-14.8.15.js", "twemoji-14.0.2.min.js", "zdog-1.1.2.min.js"] },
+    { "name": "p5 1.9.0 on Ethereum is the gzip file whose decoded bytes hash to npm's p5.min.js", "chain": 1, "fileCid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "codec": "gzip", "outputHash": "0x59cc71c79a2265f27988fda075d9a50cf517ff7a7f3dfe6aafd0065def1f7ae7" },
+    { "name": "every folder in the index lists the same entries abxfs-rs reads from the chain (sample of 5 per chain)", "sample": 5 }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mdws-org/abx-explorer/blob/main/schema/files.schema.json",
+  "title": "files.json",
+  "description": "Every file and folder stored on ABX FS on the chains the page covers, version 1. Written by worker/files.js (buildFilesIndex) and read by web/files.js. A folder's entries name files and folders by CID; tools/check-data.mjs also checks that every entry CID is a file or folder of the same chain in the index, which a schema cannot express.",
+  "type": "object",
+  "required": ["version", "generatedAt", "chains", "dirs", "files", "projects", "registry"],
+  "properties": {
+    "version": { "const": 1 },
+    "generatedAt": { "$ref": "#/$defs/time" },
+    "chains": {
+      "description": "Per chain id: the last block read, inclusive. A chain missing here has not been read yet.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[1-9][0-9]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["block"],
+        "properties": { "block": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "dirs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["chain", "cid", "block", "time", "from", "entries"],
+        "properties": {
+          "chain": { "type": "integer", "minimum": 1 },
+          "cid": { "$ref": "#/$defs/hash" },
+          "block": { "type": "integer", "minimum": 0 },
+          "time": { "type": "integer", "minimum": 0 },
+          "from": { "description": "The transaction sender that created the folder, or null when it was not read.", "anyOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }] },
+          "entries": {
+            "description": "The folder's entries in chain order. Null while they have not been read.",
+            "anyOf": [
+              { "type": "null" },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "cid", "dir"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "cid": { "$ref": "#/$defs/hash" },
+                    "dir": { "type": "boolean" }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["chain", "cid", "mime", "size", "codec", "outputHash", "block", "time", "from"],
+        "properties": {
+          "chain": { "type": "integer", "minimum": 1 },
+          "cid": { "$ref": "#/$defs/hash" },
+          "mime": { "type": "string" },
+          "size": { "description": "Stored bytes: for a file with a codec, the encoded size.", "type": "integer", "minimum": 0 },
+          "codec": { "description": "The file codec (gzip, deflate, br, zstd), or null for stored as is.", "type": ["string", "null"] },
+          "outputHash": { "description": "keccak256 of the decoded bytes, for a file with a codec; null for a file stored as is (the chain logs zero).", "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+          "block": { "type": "integer", "minimum": 0 },
+          "time": { "type": "integer", "minimum": 0 },
+          "from": { "anyOf": [{ "$ref": "#/$defs/address" }, { "type": "null" }] }
+        }
+      }
+    },
+    "projects": {
+      "description": "Every publish in the ABX FS publish ledger (lens.publishRange), oldest first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["chain", "org", "orgName", "token", "name", "version", "cid", "publisher", "time"],
+        "properties": {
+          "chain": { "type": "integer", "minimum": 1 },
+          "org": { "$ref": "#/$defs/address" },
+          "orgName": { "type": ["string", "null"] },
+          "token": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "name": { "type": ["string", "null"] },
+          "version": { "type": "integer", "minimum": 1 },
+          "cid": { "$ref": "#/$defs/hash" },
+          "publisher": { "$ref": "#/$defs/address" },
+          "time": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "registry": {
+      "description": "The Art Blocks dependency registry on Ethereum, as last read. fileCid is the ABX FS file a dependency points at, or null when it points at none.",
+      "type": "object",
+      "required": ["checkedAt", "deps"],
+      "properties": {
+        "checkedAt": { "anyOf": [{ "$ref": "#/$defs/time" }, { "type": "null" }] },
+        "deps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "fileCid"],
+            "properties": {
+              "name": { "type": "string" },
+              "fileCid": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "address": { "type": "string", "pattern": "^0x[0-9a-f]{40}$" },
+    "hash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$" }
+  }
+}

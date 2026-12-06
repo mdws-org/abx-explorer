@@ -5,6 +5,7 @@ data/chain-*.json
 data/contracts.json
 web/contracts.json
 web/ours.json
+web/files.json
 web/img/
 .dev.vars
 node_modules/

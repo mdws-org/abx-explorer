@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Checks contracts.json and abx-owners.json against schema/*.schema.json.
+/* Checks contracts.json, abx-owners.json and files.json against schema/*.schema.json.
 
-   Usage: node tools/check-data.mjs contracts|owners <file or https URL> ...
+   Usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ...
    Exit 0 when every input passes, 1 when any fails, 2 on a usage or schema error.
 
    No dependencies: this implements the JSON Schema 2020-12 keywords the two schemas use and
@@ -14,6 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SCHEMAS = {
   contracts: path.join(ROOT, 'schema', 'contracts.schema.json'),
   owners: path.join(ROOT, 'schema', 'abx-owners.schema.json'),
+  files: path.join(ROOT, 'schema', 'files.schema.json'),
 };
 
 const ANNOTATIONS = new Set(['$schema', '$id', 'title', 'description', '$comment', '$defs']);
@@ -115,12 +116,27 @@ function ownerIndexErrors(ix) {
   return errs;
 }
 
+/** The file index's cross-reference rule: every folder entry is a file or folder of the same chain in the index. */
+function filesIndexErrors(ix) {
+  if (typeOf(ix) !== 'object' || !Array.isArray(ix.dirs) || !Array.isArray(ix.files)) return [];
+  const has = new Set([...ix.files.map((f) => `f:${f.chain}:${f.cid}`), ...ix.dirs.map((d) => `d:${d.chain}:${d.cid}`)]);
+  const errs = [];
+  ix.dirs.forEach((d, i) => {
+    for (const e of Array.isArray(d.entries) ? d.entries : []) {
+      if (!has.has(`${e.dir ? 'd' : 'f'}:${d.chain}:${e.cid}`)) errs.push(`$.dirs[${i}]: entry ${JSON.stringify(String(e.name).slice(0, 60))} names ${e.dir ? 'folder' : 'file'} ${e.cid}, which is not in the index on chain ${d.chain}`);
+    }
+  });
+  return errs;
+}
+
 const loaded = {};
 export function checkData(kind, value) {
   if (!SCHEMAS[kind]) throw new SchemaError(`unknown kind ${kind}; use ${Object.keys(SCHEMAS).join(' or ')}`);
   loaded[kind] ||= JSON.parse(readFileSync(SCHEMAS[kind], 'utf8'));
   const errs = validate(loaded[kind], value);
-  return kind === 'owners' ? errs.concat(ownerIndexErrors(value)) : errs;
+  if (kind === 'owners') return errs.concat(ownerIndexErrors(value));
+  if (kind === 'files') return errs.concat(filesIndexErrors(value));
+  return errs;
 }
 
 async function readInput(src) {
@@ -132,16 +148,25 @@ async function readInput(src) {
   return JSON.parse(readFileSync(src, 'utf8'));
 }
 
-async function main([kind, ...inputs]) {
-  if (!kind || !inputs.length) {
-    console.error('usage: node tools/check-data.mjs contracts|owners <file or https URL> ...');
+async function main(argv) {
+  const at = argv.indexOf('--max-age-hours');
+  const maxAge = at >= 0 ? Number(argv[at + 1]) : null;
+  const [kind, ...inputs] = at >= 0 ? argv.filter((_, i) => i !== at && i !== at + 1) : argv;
+  if (!kind || !inputs.length || (at >= 0 && !(maxAge > 0))) {
+    console.error('usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ... [--max-age-hours N]');
     return 2;
   }
   let failed = 0;
   for (const src of inputs) {
     let errs;
     try {
-      errs = checkData(kind, await readInput(src));
+      const value = await readInput(src);
+      errs = checkData(kind, value);
+      // --max-age-hours: the file's generatedAt must be that recent (files.json moves it only when the index is current).
+      if (maxAge && value && typeof value.generatedAt === 'string') {
+        const hours = (Date.now() - Date.parse(value.generatedAt)) / 3_600_000;
+        if (!(hours <= maxAge)) errs.push(`generatedAt ${value.generatedAt} is ${hours.toFixed(1)} hours old, over ${maxAge}`);
+      }
     } catch (e) {
       if (e instanceof SchemaError) { console.error(`schema error: ${e.message}`); return 2; }
       errs = [`could not read: ${e.message}`];
