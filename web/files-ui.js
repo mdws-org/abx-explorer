@@ -31,7 +31,12 @@ let model = null, index = null, shown = PAGE, open = new Set(), plannerReady = n
 // What the address asks for (?file=, ?folder= or ?q=); the page keeps the address in step as the view changes.
 const ui = { ...F.parseLink(location.search), unnamed: false };
 const linked = !!(ui.q || ui.file || ui.folder) || location.hash === '#files';
-const here = (push) => history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder) ? F.linkFor(ui) : location.pathname);
+// The catalogue's address is spelled with the path: a bare "#files" would keep the query of the view being left.
+const CATALOGUE = `${location.pathname}#files`;
+// Browsers limit how often the address may be rewritten; the view is right either way, so a refusal is ignored.
+const here = (push) => {
+    try { history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder) ? F.linkFor(ui) : CATALOGUE); } catch (e) { /* address left as it was */ }
+};
 const viewLink = (view, text, title) => `<a class="mono" href="${esc(F.linkFor(view))}" title="${esc(title)}">${esc(text)}</a>`;
 
 /* A published folder's collection, as a link the page's own click handling (web/app.js, [data-k]) opens in the
@@ -43,8 +48,8 @@ function collectionLink(key, text) {
     return `<a href="#c-${esc(key.replace(':', '-'))}" data-k="${esc(key)}" title="Open this collection">${esc(text)}</a>`;
 }
 
-/* The collections that name the library a file is (F.usedBy), each a link to its detail view. They load
-   this file only when the registry points the name at it; until then the line says they name it. */
+/* The collections that name the library a file is (F.usedBy), each a link to its detail view. The line adds
+   that the registry points the name at this file when it does. */
 const MAX_USED = 6;
 function usedByLine(cid) {
     const u = F.usedBy(model, { cid });
@@ -57,7 +62,7 @@ function usedByLine(cid) {
     };
     const n = u.collections.length, more = n - MAX_USED;
     const list = u.collections.slice(0, MAX_USED).map(one).join(', ') + (more > 0 ? ` and ${more} more` : '');
-    const lead = u.loads ? `Loaded by ${n} collection${n === 1 ? '' : 's'}` : `${n} collection${n === 1 ? ' names' : 's name'} ${esc(u.dep)} as a dependency`;
+    const lead = `${n} collection${n === 1 ? ' names' : 's name'} ${esc(u.dep)} as a dependency${u.loads ? ', and the registry points that name at this file' : ''}`;
     return `<br><span class="hint">${lead}: ${list}.</span>`;
 }
 
@@ -140,7 +145,7 @@ function render() {
     if (!model) return;
     const head = $('#f-head'), body = $('#f-rows'), more = $('#f-more');
     const read = index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
-    const all = '<a href="#files" id="f-all">Show all folders</a>';
+    const all = `<a href="${esc(CATALOGUE)}" id="f-all">Show all folders</a>`;
     if (ui.file) {
         const r = F.find(model, ui.file);
         head.innerHTML = FILE_HEAD;
@@ -305,18 +310,20 @@ async function fromFiles(list, label, isFolder = false) {
 function wire() {
     let t = 0;
     $('#fq').value = ui.q;
-    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; shown = PAGE; here(); render(); }, 120); });
+    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; shown = PAGE; render(); here(); }, 120); });
     // Links to one file or folder, and the way back, change the view in place instead of loading the page again.
     $('#files').addEventListener('click', (e) => {
         const a = e.target.closest('a[href^="?file="], a[href^="?folder="], a#f-all');
         if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         e.preventDefault();
+        clearTimeout(t); // a search still waiting to run must not replace the view being opened
         Object.assign(ui, F.parseLink(a.id === 'f-all' ? '' : a.getAttribute('href').split('#')[0]));
         $('#fq').value = '';
         shown = PAGE; here(true); render();
         $('#files').scrollIntoView();
     });
     window.addEventListener('popstate', () => {
+        clearTimeout(t);
         Object.assign(ui, F.parseLink(location.search));
         $('#fq').value = ui.q;
         shown = PAGE; render();

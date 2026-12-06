@@ -39,7 +39,7 @@ export const FS_CHAINS = [
 export const REGISTRY_CHAIN = 1;
 
 const LOG_SPAN = 2_500_000, MIN_SPAN = 1_000, BATCH = 20, ENTRY_PAGE = 100, PUBLISH_PAGE = 100, MAX_TX_TRIES = 48;
-const MAX_NAME = 512, MAX_MIME = 128, MAX_DEPS = 64;
+const MAX_NAME = 512, MAX_MIME = 128, MAX_DEPS = 256;
 const HASH = /^0x[0-9a-f]{64}$/, ADDR = /^0x[0-9a-f]{40}$/;
 const ZERO = '0x' + '0'.repeat(64);
 
@@ -161,7 +161,7 @@ export function emptyIndex() {
 
 /** The refresh's own bookkeeping, kept beside the index. */
 export function emptyState() {
-  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, usesAt: 0, lease: 0 };
+  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, usesAt: 0, usesFailed: 0, lease: 0 };
 }
 
 /** Coerce a stored index or state back into shape, so a damaged file restarts cleanly instead of throwing every run. */
@@ -377,47 +377,84 @@ export function decodeDependency(h) {
 }
 
 /** Which libraries each code collection names. One chain's next BATCH collections a run, so a pass over the
-    whole list takes several runs; `uses.checkedAt` is when the last pass finished. `collections` is the
-    list of { chain, address } to read. A collection is kept only while it names something; a read that
-    fails for one collection leaves what was known about it, and a batch that fails throws before anything
-    moves, so the same collections are read again next run. */
+    whole list takes several runs. `collections` is the list of { chain, address } to read; the cursor is
+    `usesAt` (a position in that list, sorted) with `usesKey` (the last collection read), so a list that
+    grew or shrank between runs continues after that collection instead of skipping or repeating one.
+
+    A collection is kept only while it is listed and names something. A read that fails for one collection
+    leaves what was known about it and counts against the pass: `uses.checkedAt` is stamped only when a
+    pass finishes with every collection read. A batch that fails throws before anything moves. When the
+    budget cannot cover every dependency read of the batch, the collections it does cover are applied and
+    the cursor stops before the first one it does not. */
 export async function readUses(io, index, state, collections) {
-  const list = (collections || []).filter((c) => c && Number.isInteger(c.chain) && ADDR.test(c.address))
-    .sort((a, b) => a.chain - b.chain || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
-  if (!list.length || io.left() < 2) return;
-  const at = Number.isInteger(state.usesAt) && state.usesAt >= 0 && state.usesAt < list.length ? state.usesAt : 0;
+  const order = (a, b) => a.chain - b.chain || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0);
+  const keyOf = (c) => `${c.chain}:${c.address}`;
+  const list = (collections || []).filter((c) => c && Number.isInteger(c.chain) && ADDR.test(c.address)).sort(order);
+  if (!list.length) return;
+  if (io.left() < 2) { console.warn('files: uses not read, no budget left'); return; }
+  const finishPass = () => {
+    if (!state.usesFailed) index.uses.checkedAt = new Date(io.now() * 1000).toISOString();
+    else console.warn(`files: uses pass ended with ${state.usesFailed} collection(s) unread`);
+    state.usesFailed = 0;
+    state.usesAt = 0;
+    delete state.usesKey;
+  };
+  let at = Number.isInteger(state.usesAt) && state.usesAt >= 0 && state.usesAt < list.length ? state.usesAt : 0;
+  // The list changed under the cursor: continue after the last collection read.
+  const m = /^(\d+):(0x[0-9a-f]{40})$/.exec(typeof state.usesKey === 'string' ? state.usesKey : '');
+  if (m && (at === 0 || keyOf(list[at - 1]) !== state.usesKey)) {
+    const last = { chain: Number(m[1]), address: m[2] };
+    at = list.findIndex((c) => order(c, last) > 0);
+    if (at < 0) { finishPass(); at = 0; }
+  }
   const chain = list[at].chain;
   const part = [];
   for (let i = at; i < list.length && part.length < BATCH && list[i].chain === chain; i++) part.push(list[i]);
   const counts = await io.batch(chain, part.map((c) => ethCall(c.address, SEL.depCount)));
-  const read = new Map(); // address -> its deps now, or null to keep what was known
-  const calls = [];
-  part.forEach((c, j) => {
+  // Per collection, in order: its deps now ([] for none), null to keep what was known, or an entry still to read.
+  const got = part.map((c, j) => {
     const r = counts[j] || { error: 'missing' };
-    // A contract without dependencyCount names nothing.
-    if (r.error) { read.set(c.address, io.isRevert(r.error) ? [] : null); return; }
+    if (r.error) return io.isRevert(r.error) ? [] : null; // a contract without dependencyCount names nothing
     const v = String(r.result || '');
     const n = /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v) <= 100000n ? Number(BigInt(v)) : null;
-    if (n === null) { read.set(c.address, null); return; }
-    const entry = { deps: new Array(Math.min(n, MAX_DEPS)).fill(null), ok: true };
-    read.set(c.address, entry);
-    for (let i = 0; i < entry.deps.length; i++) calls.push({ entry, i, req: ethCall(c.address, SEL.depByIndex + i.toString(16).padStart(64, '0')) });
+    if (n === null) return null;
+    return n === 0 ? [] : { deps: new Array(Math.min(n, MAX_DEPS)).fill(null), ok: true, truncated: n > MAX_DEPS };
   });
+  // How many collections, from the first, the remaining budget can read in full.
+  let room = io.left() * BATCH, done = 0;
+  for (; done < part.length; done++) {
+    const need = Array.isArray(got[done]) || got[done] === null ? 0 : got[done].deps.length;
+    if (need > room) break;
+    room -= need;
+  }
+  if (!done) { console.warn(`files: uses not read, ${keyOf(part[0])} needs more budget than is left`); return; }
+  const calls = [];
+  for (let j = 0; j < done; j++) {
+    const e = got[j];
+    if (!e || Array.isArray(e)) continue;
+    for (let i = 0; i < e.deps.length; i++) calls.push({ entry: e, i, req: ethCall(part[j].address, SEL.depByIndex + i.toString(16).padStart(64, '0')) });
+  }
   const complete = await batched(io, chain, calls, (c, r) => {
     const d = r.error ? null : decodeDependency(r.result);
     if (d) c.entry.deps[c.i] = d; else c.entry.ok = false;
   });
-  if (!complete) return; // out of budget part way: read these again next run
-  const by = new Map(index.uses.collections.map((u) => [`${u.chain}:${u.address}`, u]));
-  for (const [address, got] of read) {
-    const deps = Array.isArray(got) ? got : got && got.ok ? got.deps : null;
-    if (deps === null) continue;
-    if (deps.length) by.set(`${chain}:${address}`, { chain, address, deps }); else by.delete(`${chain}:${address}`);
+  if (!complete) { console.warn('files: uses not read, budget ran out part way'); return; }
+  const by = new Map(index.uses.collections.map((u) => [keyOf(u), u]));
+  for (let j = 0; j < done; j++) {
+    const c = part[j], e = got[j];
+    const deps = Array.isArray(e) ? e : e && e.ok ? e.deps : null;
+    if (deps === null) {
+      state.usesFailed = (Number.isInteger(state.usesFailed) ? state.usesFailed : 0) + 1;
+      console.warn(`files: uses of ${keyOf(c)} not read, kept as they were`);
+    } else if (deps.length) by.set(keyOf(c), { chain: c.chain, address: c.address, deps, ...(e.truncated ? { truncated: true } : {}) });
+    else by.delete(keyOf(c));
   }
-  index.uses.collections = [...by.values()].sort((a, b) => a.chain - b.chain || (a.address < b.address ? -1 : 1));
-  const next = at + part.length;
-  if (next >= list.length) index.uses.checkedAt = new Date(io.now() * 1000).toISOString();
-  state.usesAt = next >= list.length ? 0 : next;
+  // A collection that is no longer listed is no longer read, so it is not kept.
+  const listed = new Set(list.map(keyOf));
+  index.uses.collections = [...by.values()].filter((u) => listed.has(keyOf(u))).sort(order);
+  const next = at + done;
+  if (next >= list.length) finishPass();
+  else { state.usesAt = next; state.usesKey = keyOf(part[done - 1]); }
 }
 
 /** One refresh pass. Mutates `index` and `state` as it goes, so whatever was read before the budget ran out is kept.

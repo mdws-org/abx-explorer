@@ -636,6 +636,7 @@ async function codeCollections(env) {
     const obj = await env.BUCKET.get('contracts.json');
     const data = obj ? await obj.json() : null;
     const chains = new Set(FS_CHAINS.map((c) => c.id));
+    if (!data || !Array.isArray(data.contracts)) console.warn('files: collection list missing or not a list; dependency reads skipped');
     return (data && Array.isArray(data.contracts) ? data.contracts : [])
       .filter((c) => c && chains.has(c.chainId) && typeof c.kind === 'string' && c.kind.endsWith('code') && typeof c.address === 'string')
       .map((c) => ({ chain: c.chainId, address: c.address.toLowerCase() }));
