@@ -144,13 +144,29 @@
         return out.map((x) => row(x.f, x.best));
     }
 
+    const folderRow = (d, fileCount) => ({
+        cid: d.cid, chains: sortedChains(d.chains), time: d.time, from: [...d.from], fileCount,
+        project: d.project ? d.project.name : null, org: d.project ? d.project.org : null, version: d.project ? d.project.version : null,
+        read: !!d.entries,
+    });
+
     /** The catalogue: top folders, newest first. */
     function folders(model) {
-        return model.tops.map((d) => ({
-            cid: d.cid, chains: sortedChains(d.chains), time: d.time, from: [...d.from], fileCount: d.fileCount,
-            project: d.project ? d.project.name : null, org: d.project ? d.project.org : null, version: d.project ? d.project.version : null,
-            read: !!d.entries,
-        }));
+        return model.tops.map((d) => folderRow(d, d.fileCount));
+    }
+
+    /** One folder by its CID, top or nested, as a catalogue row; null when the index does not have it. */
+    function folder(model, cid) {
+        const d = model.dirs.get(String(cid || '').toLowerCase());
+        if (!d) return null;
+        if (typeof d.fileCount === 'number') return folderRow(d, d.fileCount);
+        let n = 0, budget = MAX_VISITS;
+        const walk = (x, depth) => {
+            if (!x || depth > MAX_DEPTH || budget-- <= 0) return;
+            for (const e of x.entries || []) { if (e.dir) walk(model.dirs.get(e.cid), depth + 1); else n++; }
+        };
+        walk(d, 0);
+        return folderRow(d, n);
     }
 
     /** A folder's own entries, folders first, for expanding a catalogue row. */
@@ -257,5 +273,43 @@
         return [...model.files.values()].filter((f) => !named(f)).sort((a, b) => b.time - a.time || (a.cid < b.cid ? -1 : 1)).map((f) => row(f));
     }
 
-    root.abxFiles = { prepare, search, unnamed, folders, entries, drop, links, registryFor, mimeNames, folderByContents, CHAIN_NAMES };
+    /* Shareable links. A view is what the section shows: one file, one folder, or a search (in that order
+       of precedence); the address carries it as ?file=, ?folder= or ?q=, so a link opens on the same thing. */
+    const CID = /^0x[0-9a-f]{64}$/;
+    const MAX_Q = 200;
+
+    /** The view an address asks for. Anything that is not a CID, or cannot be decoded, is ignored. */
+    function parseLink(search) {
+        const view = { q: '', file: null, folder: null };
+        const got = {};
+        for (const part of String(search || '').replace(/^\?/, '').split('&')) {
+            const i = part.indexOf('=');
+            if (i < 1) continue;
+            const k = part.slice(0, i);
+            if (k !== 'q' && k !== 'file' && k !== 'folder') continue;
+            try { got[k] = decodeURIComponent(part.slice(i + 1).replace(/\+/g, ' ')); } catch (e) { /* not decodable: ignored */ }
+        }
+        const cid = (v) => { const c = String(v || '').toLowerCase(); return CID.test(c) ? c : null; };
+        view.file = cid(got.file);
+        if (!view.file) view.folder = cid(got.folder);
+        if (!view.file && !view.folder && got.q) view.q = got.q.slice(0, MAX_Q);
+        return view;
+    }
+
+    /** The address for a view, relative to the page: its query and the section's anchor. */
+    function linkFor(view) {
+        const v = view || {};
+        if (v.file && CID.test(v.file)) return `?file=${v.file}#files`;
+        if (v.folder && CID.test(v.folder)) return `?folder=${v.folder}#files`;
+        const q = String(v.q || '').trim().slice(0, MAX_Q);
+        return q ? `?q=${encodeURIComponent(q).replace(/%20/g, '+')}#files` : '#files';
+    }
+
+    /** One file by its CID as a result row, named or not; null when the index does not have it. */
+    function find(model, cid) {
+        const f = model.files.get(String(cid || '').toLowerCase());
+        return f ? row(f) : null;
+    }
+
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, find, folder, folders, entries, drop, links, registryFor, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

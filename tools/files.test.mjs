@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const cases = JSON.parse(readFileSync(new URL('./files-cases.json', import.meta.url), 'utf8'));
 const root = {};
-vm.runInNewContext(readFileSync(new URL('../web/files.js', import.meta.url), 'utf8'), { globalThis: root, BigInt, encodeURIComponent });
+vm.runInNewContext(readFileSync(new URL('../web/files.js', import.meta.url), 'utf8'), { globalThis: root, BigInt, encodeURIComponent, decodeURIComponent });
 const { prepare, search, folders, drop, links, registryFor } = root.abxFiles;
 const plain = (v) => JSON.parse(JSON.stringify(v)); // values from the page's VM realm, as plain JSON
 const model = prepare(cases.index, cases.libraries);
@@ -102,3 +102,28 @@ test('links: a path segment of "." or ".." cannot walk out of the root', () => {
 test('search: a file named in two folders is shown by the path that matches', () => {
   assert.equal(plain(search(sm, 'p5.min.js'))[0].name, 'lib/p5.min.js');
 });
+
+/* Shareable links: tools/files-links-cases.json. */
+const linkCases = JSON.parse(readFileSync(new URL('./files-links-cases.json', import.meta.url), 'utf8'));
+const { parseLink, linkFor, find } = root.abxFiles;
+
+for (const c of linkCases.parse) {
+  test(`link parse: ${c.name}`, () => {
+    const got = plain(parseLink(c.search));
+    if (c.view) assert.deepEqual(got, c.view);
+    if (c.qLength) assert.equal(got.q.length, c.qLength);
+  });
+}
+for (const c of linkCases.build) test(`link build: ${c.name}`, () => assert.equal(linkFor(c.view), c.link));
+for (const c of linkCases.roundTrip) {
+  test(`link: ${c.name}`, () => {
+    for (const v of c.views) assert.deepEqual(plain(parseLink(linkFor(v).replace(/#files$/, ''))), v);
+  });
+}
+for (const c of linkCases.find) {
+  test(`link find: ${c.name}`, () => {
+    if (c.which === 'everyFile') {
+      for (const f of cases.index.files) assert.equal(find(model, f.cid)?.cid, f.cid, `no row for ${f.cid}`);
+    } else assert.equal(find(model, c.cid) !== null, c.found);
+  });
+}

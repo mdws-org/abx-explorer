@@ -27,7 +27,11 @@ const SEL = { fileExists: '0x0cec5f62', directoryExists: '0x61e699c8' };
 const PAGE = 25, MAX_DROP_BYTES = 64_000_000, MAX_DROP_FILES = 2000, MAX_LIVE = 20, MAX_REPLAN_BYTES = 64_000_000;
 
 let model = null, index = null, shown = PAGE, open = new Set(), plannerReady = null;
-const ui = { q: '', unnamed: false };
+// What the address asks for (?file=, ?folder= or ?q=); the page keeps the address in step as the view changes.
+const ui = { ...F.parseLink(location.search), unnamed: false };
+const linked = !!(ui.q || ui.file || ui.folder) || location.hash === '#files';
+const here = (push) => history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder) ? F.linkFor(ui) : location.pathname);
+const viewLink = (view, text, title) => `<a class="mono" href="${esc(F.linkFor(view))}" title="${esc(title)}">${esc(text)}</a>`;
 
 function size(n) {
     if (n < 1024) return `${n} B`;
@@ -55,12 +59,12 @@ function fileRow(r) {
     const chain = p ? p.chains[0] : r.chains[0];
     const reg = F.registryFor(model, { cid: r.cid });
     const lab = r.label && r.label !== r.name ? ` <span class="tag" title="Same bytes as ${esc(r.lib.source)}">${esc(r.label)}</span>` : (r.label ? ' <span class="tag">library</span>' : '');
-    const where = p ? `in folder <span class="mono" title="${esc(p.root)}">${esc(short(p.root))}</span>` + (r.paths.length > 1 ? ` and ${r.paths.length - 1} more` : '') : (r.unnamed ? 'no folder names it' : 'stored on its own');
+    const where = p ? `in folder ${viewLink({ folder: p.root }, short(p.root), `Link to this folder: ${p.root}`)}` + (r.paths.length > 1 ? ` and ${r.paths.length - 1} more` : '') : (r.unnamed ? 'no folder names it' : 'stored on its own');
     const pr = r.projects[0];
     const proj = !pr ? '' : pr.name ? ` · ${esc(pr.name)}${pr.org ? ` (${esc(pr.org)})` : ''}` : ` · a project${pr.org ? ` of ${esc(pr.org)}` : ''}`;
     return `<tr>
         <td class="name"><span class="fname"${r.unnamed ? ` title="${esc(r.cid)}"` : ''}>${esc(r.unnamed ? `Unnamed file ${short(r.cid)}` : r.name)}</span>${lab}
-            <br><span class="hint">${where}${proj} · <span class="mono" title="${esc(r.cid)}">${esc(short(r.cid))}</span>${r.codec ? ` · stored ${esc(r.codec)}` : ''}</span>
+            <br><span class="hint">${where}${proj} · ${viewLink({ file: r.cid }, short(r.cid), `Link to this file: ${r.cid}`)}${r.codec ? ` · stored ${esc(r.codec)}` : ''}</span>
             ${reg.state ? `<br><span class="hint reg reg-${reg.state}">${esc(reg.text)}</span>` : ''}</td>
         <td>${esc(chainNames(r.chains))}</td>
         <td class="r">${esc(size(r.size))}</td>
@@ -77,7 +81,7 @@ function folderRows(f) {
     const isOpen = open.has(f.cid);
     let html = `<tr class="folder${isOpen ? ' is-open' : ''}">
         <td class="name"><button class="fold" type="button" data-cid="${esc(f.cid)}" aria-expanded="${isOpen}">${title}</button>
-            <br><span class="hint"><span class="mono" title="${esc(f.cid)}">${esc(short(f.cid))}</span> · ${openLinks(f.chains[0], f.cid, '')}</span></td>
+            <br><span class="hint">${viewLink({ folder: f.cid }, short(f.cid), `Link to this folder: ${f.cid}`)} · ${openLinks(f.chains[0], f.cid, '')}</span></td>
         <td>${esc(chainNames(f.chains))}</td>
         <td class="r">${f.read ? `${f.fileCount} file${f.fileCount === 1 ? '' : 's'}` : '<span class="dim">reading</span>'}</td>
         <td class="r">${esc(day(f.time))}</td>
@@ -100,19 +104,36 @@ function entriesList(cid, chain, root, prefix, depth) {
     }).join('')}${list.length > SHOW ? `<li class="hint">and ${list.length - SHOW} more: ${openLinks(chain, root, prefix)}</li>` : ''}</ul>`;
 }
 
+const FILE_HEAD = '<tr><th scope="col">File</th><th scope="col">Chain</th><th scope="col" class="r">Size</th><th scope="col" class="r">Created</th><th scope="col">Open</th></tr>';
+const FOLDER_HEAD = '<tr><th scope="col">Folder</th><th scope="col">Chain</th><th scope="col" class="r">Files</th><th scope="col" class="r">Created</th></tr>';
+
 function render() {
     if (!model) return;
     const head = $('#f-head'), body = $('#f-rows'), more = $('#f-more');
     const read = index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
-    if (ui.q.trim() || ui.unnamed) {
+    const all = '<a href="#files" id="f-all">Show all folders</a>';
+    if (ui.file) {
+        const r = F.find(model, ui.file);
+        head.innerHTML = FILE_HEAD;
+        body.innerHTML = r ? fileRow(r) : `<tr><td colspan="5" class="hint">No file <span class="mono">${esc(ui.file)}</span> is in the index. It may be on a chain this page does not read, or stored since the index was last read.</td></tr>`;
+        more.hidden = true;
+        $('#files-count').innerHTML = `${r ? 'One file' : 'Not found'} · ${all}${esc(read)}`;
+    } else if (ui.folder) {
+        const f = F.folder(model, ui.folder);
+        if (f) open.add(f.cid);
+        head.innerHTML = FOLDER_HEAD;
+        body.innerHTML = f ? folderRows(f) : `<tr><td colspan="4" class="hint">No folder <span class="mono">${esc(ui.folder)}</span> is in the index. It may be on a chain this page does not read, or stored since the index was last read.</td></tr>`;
+        more.hidden = true;
+        $('#files-count').innerHTML = `${f ? 'One folder' : 'Not found'} · ${all}${esc(read)}`;
+    } else if (ui.q.trim() || ui.unnamed) {
         const rows = ui.q.trim() ? F.search(model, ui.q, { showUnnamed: ui.unnamed }) : F.unnamed(model);
-        head.innerHTML = '<tr><th scope="col">File</th><th scope="col">Chain</th><th scope="col" class="r">Size</th><th scope="col" class="r">Created</th><th scope="col">Open</th></tr>';
+        head.innerHTML = FILE_HEAD;
         body.innerHTML = rows.slice(0, shown).map(fileRow).join('') || `<tr><td colspan="5" class="hint">No file matches “${esc(ui.q.trim())}”${ui.unnamed ? '' : ' among named files. Unnamed files are hidden; show them to search those too'}.</td></tr>`;
         more.hidden = rows.length <= shown;
         $('#files-count').textContent = `${rows.length} ${ui.q.trim() ? 'matching' : 'unnamed'} ${rows.length === 1 ? 'file' : 'files'}${read}`;
     } else {
         const all = F.folders(model);
-        head.innerHTML = '<tr><th scope="col">Folder</th><th scope="col">Chain</th><th scope="col" class="r">Files</th><th scope="col" class="r">Created</th></tr>';
+        head.innerHTML = FOLDER_HEAD;
         body.innerHTML = all.slice(0, shown).map(folderRows).join('');
         more.hidden = all.length <= shown;
         const unnamed = [...model.files.values()].filter((f) => !f.paths.length && !f.lib).length;
@@ -254,7 +275,23 @@ async function fromFiles(list, label, isFolder = false) {
 
 function wire() {
     let t = 0;
-    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; shown = PAGE; render(); }, 120); });
+    $('#fq').value = ui.q;
+    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; shown = PAGE; here(); render(); }, 120); });
+    // Links to one file or folder, and the way back, change the view in place instead of loading the page again.
+    $('#files').addEventListener('click', (e) => {
+        const a = e.target.closest('a[href^="?file="], a[href^="?folder="], a#f-all');
+        if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        Object.assign(ui, F.parseLink(a.id === 'f-all' ? '' : a.getAttribute('href').split('#')[0]));
+        $('#fq').value = '';
+        shown = PAGE; here(true); render();
+        $('#files').scrollIntoView();
+    });
+    window.addEventListener('popstate', () => {
+        Object.assign(ui, F.parseLink(location.search));
+        $('#fq').value = ui.q;
+        shown = PAGE; render();
+    });
     $('#f-unnamed').addEventListener('click', (e) => {
         ui.unnamed = !ui.unnamed;
         e.currentTarget.classList.toggle('on', ui.unnamed);
@@ -326,6 +363,7 @@ async function load() {
         if (!index || index.version !== 1) throw new Error('unknown format');
         model = F.prepare(index, globalThis.abxLibraries);
         render();
+        if (linked) $('#files').scrollIntoView();
     } catch (e) {
         $('#files-count').textContent = '';
         $('#f-rows').innerHTML = `<tr><td class="hint">The file index could not be loaded (${esc(e.message)}).</td></tr>`;
@@ -334,7 +372,7 @@ async function load() {
 
 wire();
 const sec = $('#files');
-if ('IntersectionObserver' in window) {
+if (linked) { load(); planner(); } else if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); load(); planner(); } }, { rootMargin: '800px 0px' });
     io.observe(sec);
 } else load();
