@@ -1,0 +1,492 @@
+{
+ "_comment": "Cases for reading which libraries each code collection names (dependencyCount, dependencyByIndex) into files.json `uses`. Run by worker/worker.test.mjs against readUses and decodeDependency in worker/files.js, with replies served from each case. A reply's count is a number, \"revert\" or \"error\"; a dep is the hex reply or \"error\". Written before the code.",
+ "decode": [
+  {
+   "name": "a registry name",
+   "result": "0x0000000000000000000000000000000000000000000000000000000000000000703540312e392e30000000000000000000000000000000000000000000000000",
+   "dep": {
+    "name": "p5@1.9.0"
+   }
+  },
+  {
+   "name": "a 32-character registry name",
+   "result": "0x00000000000000000000000000000000000000000000000000000000000000006161616161616161616161616161616161616161616161616161616161616161",
+   "dep": {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  {
+   "name": "an on-chain contract",
+   "result": "0x0000000000000000000000000000000000000000000000000000000000000001eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee000000000000000000000000",
+   "dep": {
+    "contract": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   }
+  },
+  {
+   "name": "an unknown resolution kind is not read",
+   "result": "0x00000000000000000000000000000000000000000000000000000000000000027000000000000000000000000000000000000000000000000000000000000000",
+   "dep": null
+  },
+  {
+   "name": "a registry name with a control character is not read",
+   "result": "0x00000000000000000000000000000000000000000000000000000000000000007001000000000000000000000000000000000000000000000000000000000000",
+   "dep": null
+  },
+  {
+   "name": "an empty registry name is not read",
+   "result": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "dep": null
+  },
+  {
+   "name": "a short reply is not read",
+   "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+   "dep": null
+  },
+  {
+   "name": "an empty reply is not read",
+   "result": "0x",
+   "dep": null
+  }
+ ],
+ "collections": [
+  {
+   "chain": 1,
+   "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  },
+  {
+   "chain": 1,
+   "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+  },
+  {
+   "chain": 1,
+   "address": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+  },
+  {
+   "chain": 8453,
+   "address": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+  }
+ ],
+ "pass": [
+  {
+   "name": "the first run reads the first chain's collections and keeps those that name something",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": []
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 2,
+     "deps": [
+      "0x0000000000000000000000000000000000000000000000000000000000000000703540312e392e30000000000000000000000000000000000000000000000000",
+      "0x0000000000000000000000000000000000000000000000000000000000000001eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee000000000000000000000000"
+     ]
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": "revert"
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "p5@1.9.0"
+       },
+       {
+        "contract": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+       }
+      ]
+     }
+    ],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "the next run reads the next chain, and a finished pass stamps the time",
+   "state": {
+    "usesAt": 3
+   },
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4": {
+     "count": 1,
+     "deps": [
+      "0x0000000000000000000000000000000000000000000000000000000000000000746872656540302e3132342e3000000000000000000000000000000000000000"
+     ]
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     },
+     {
+      "chain": 8453,
+      "address": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "deps": [
+       {
+        "name": "three@0.124.0"
+       }
+      ]
+     }
+    ],
+    "usesAt": 0,
+    "checked": true
+   }
+  },
+  {
+   "name": "a count that could not be read keeps what was known",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": "error"
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "a dependency that could not be read keeps what was known",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 2,
+     "deps": [
+      "0x0000000000000000000000000000000000000000000000000000000000000000703540312e392e30000000000000000000000000000000000000000000000000",
+      "error"
+     ]
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "a dependency that does not decode keeps what was known",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 1,
+     "deps": [
+      "0x00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000"
+     ]
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "a collection that now names nothing is removed",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 0
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "a changed list replaces the old one",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 1,
+     "deps": [
+      "0x0000000000000000000000000000000000000000000000000000000000000000703540312e302e30000000000000000000000000000000000000000000000000"
+     ]
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "p5@1.0.0"
+       }
+      ]
+     }
+    ],
+    "usesAt": 3,
+    "checked": false
+   }
+  },
+  {
+   "name": "a failed batch leaves everything as it was, to be read again next run",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "throws": true,
+   "replies": {},
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ],
+    "usesAt": 0,
+    "checked": false,
+    "threw": true
+   }
+  },
+  {
+   "name": "with no budget left nothing is read",
+   "state": {},
+   "uses": {
+    "checkedAt": null,
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ]
+   },
+   "left": 1,
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 0
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [
+     {
+      "chain": 1,
+      "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "deps": [
+       {
+        "name": "tone@14.8.15"
+       }
+      ]
+     }
+    ],
+    "usesAt": 0,
+    "checked": false,
+    "calls": 0
+   }
+  },
+  {
+   "name": "a cursor past the end of a shorter list starts again",
+   "state": {
+    "usesAt": 40
+   },
+   "uses": {
+    "checkedAt": null,
+    "collections": []
+   },
+   "replies": {
+    "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1": {
+     "count": 0
+    },
+    "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2": {
+     "count": 0
+    },
+    "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3": {
+     "count": 0
+    }
+   },
+   "after": {
+    "collections": [],
+    "usesAt": 3,
+    "checked": false
+   }
+  }
+ ]
+}

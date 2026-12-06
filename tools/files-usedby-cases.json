@@ -1,0 +1,91 @@
+{
+ "_comment": "Cases for the page's used-by line on a library file: which listed collections name the library this file is, and whether the registry points that name at this very file. Run by tools/files.test.mjs against usedBy in web/files.js, on the `index` of tools/files-cases.json with `uses` below added. Keys are `<chain>:<address>`, the collection list's own. Written before the code.",
+ "uses": {
+  "checkedAt": "2026-12-06T22:00:00Z",
+  "collections": [
+   {
+    "chain": 8453,
+    "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "deps": [
+     {
+      "name": "p5@1.9.0"
+     }
+    ]
+   },
+   {
+    "chain": 1,
+    "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "deps": [
+     {
+      "contract": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+     },
+     {
+      "name": "p5@1.9.0"
+     },
+     {
+      "name": "three@0.160.0"
+     }
+    ]
+   },
+   {
+    "chain": 1,
+    "address": "0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "deps": [
+     {
+      "name": "p5@1.9.0"
+     },
+     {
+      "name": "p5@1.9.0"
+     }
+    ]
+   },
+   {
+    "chain": 1,
+    "address": "0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+    "deps": [
+     {
+      "name": "ethers@6.17.0"
+     }
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "name": "a library the registry lists but does not point here: collections that name it, Ethereum first then by address",
+   "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578",
+   "dep": "p5@1.9.0",
+   "loads": false,
+   "collections": [
+    "1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "1:0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   ]
+  },
+  {
+   "name": "a library the registry points at this file",
+   "cid": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8",
+   "dep": "three@0.160.0",
+   "loads": true,
+   "collections": [
+    "1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+   ]
+  },
+  {
+   "name": "a file that is no library has no line",
+   "cid": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+   "dep": null,
+   "loads": false,
+   "collections": []
+  },
+  {
+   "name": "before any read of the collections the line says so",
+   "cid": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578",
+   "noUses": true,
+   "dep": "p5@1.9.0",
+   "loads": false,
+   "collections": [],
+   "read": false
+  }
+ ]
+}

@@ -151,3 +151,27 @@ for (const c of collCases.cases) {
     } else assert.fail(`unknown case kind ${c.via}`);
   });
 }
+
+/* Which collections name a library file: tools/files-usedby-cases.json. */
+const usedCases = JSON.parse(readFileSync(new URL('./files-usedby-cases.json', import.meta.url), 'utf8'));
+for (const c of usedCases.cases) {
+  test(`used by: ${c.name}`, () => {
+    const F = root.abxFiles;
+    const m = F.prepare(c.noUses ? cases.index : { ...cases.index, uses: usedCases.uses }, cases.libraries);
+    const got = plain(F.usedBy(m, { cid: c.cid }));
+    assert.equal(got.dep, c.dep);
+    assert.equal(got.loads, c.loads);
+    assert.deepEqual(got.collections, c.collections);
+    assert.equal(got.read, c.read === undefined ? true : c.read);
+  });
+}
+
+test('used by: a registry that points the name at another file does not make this file the loaded one', () => {
+  const F = root.abxFiles;
+  const c = usedCases.cases[0];
+  const other = '0x' + '77'.repeat(32);
+  const registry = { ...cases.index.registry, deps: cases.index.registry.deps.map((d) => (d.name === c.dep ? { ...d, fileCid: other } : d)) };
+  const got = F.usedBy(F.prepare({ ...cases.index, registry, uses: usedCases.uses }, cases.libraries), { cid: c.cid });
+  assert.equal(got.loads, false);
+  assert.deepEqual(plain(got.collections), c.collections);
+});

@@ -156,3 +156,55 @@ test('published files: a quarter-hour run writes contracts.json and abx-owners.j
   assert.ok(R2.json('abx-owners.json'), 'the run published no owner index');
   assert.deepEqual(checkData('owners', R2.json('abx-owners.json')), []);
 });
+
+/* Which libraries each code collection names: worker/uses-cases.json. */
+const usesCases = JSON.parse(readFileSync(new URL('./uses-cases.json', import.meta.url), 'utf8'));
+const { readUses, decodeDependency } = await import('./files.js');
+
+for (const c of usesCases.decode) {
+  test(`uses decode: ${c.name}`, () => assert.deepEqual(decodeDependency(c.result), c.dep));
+}
+for (const c of usesCases.pass) {
+  test(`uses: ${c.name}`, async () => {
+    let calls = 0, left = c.left ?? 20;
+    const NOW = 1796600000;
+    const io = {
+      left: () => left,
+      now: () => NOW,
+      isRevert: (e) => e === 'revert',
+      batch: async (chain, reqs) => {
+        calls++; left--;
+        if (c.throws) throw new Error('HTTP 503');
+        return reqs.map((r) => {
+          const { to, data } = r.params[0];
+          const rep = c.replies[to];
+          if (!rep) return { error: 'no such collection in this case' };
+          if (data.length === 10) {
+            if (rep.count === 'revert') return { error: 'revert' };
+            if (rep.count === 'error') return { error: 'timeout' };
+            return { result: '0x' + rep.count.toString(16).padStart(64, '0') };
+          }
+          const d = rep.deps[Number(BigInt('0x' + data.slice(10)))];
+          return d === 'error' || d === undefined ? { error: 'timeout' } : { result: d };
+        });
+      },
+    };
+    const index = { uses: structuredClone(c.uses) }, state = structuredClone(c.state);
+    let threw = false;
+    try { await readUses(io, index, state, usesCases.collections); } catch { threw = true; }
+    assert.equal(threw, !!c.after.threw);
+    assert.deepEqual(index.uses.collections, c.after.collections);
+    assert.equal(state.usesAt || 0, c.after.usesAt);
+    assert.equal(index.uses.checkedAt !== null, c.after.checked);
+    if (c.after.checked) assert.equal(index.uses.checkedAt, new Date(NOW * 1000).toISOString());
+    if (c.after.calls !== undefined) assert.equal(calls, c.after.calls);
+  });
+}
+
+test('uses: a collection whose contract no longer answers dependencyCount is removed', async () => {
+  const [a] = usesCases.collections;
+  const index = { uses: { checkedAt: null, collections: [{ chain: a.chain, address: a.address, deps: [{ name: 'tone@14.8.15' }] }] } }, state = {};
+  const io = { left: () => 20, now: () => 1796600000, isRevert: (e) => e === 'revert', batch: async (_, reqs) => reqs.map(() => ({ error: 'revert' })) };
+  await readUses(io, index, state, usesCases.collections);
+  assert.deepEqual(index.uses.collections, []);
+});
