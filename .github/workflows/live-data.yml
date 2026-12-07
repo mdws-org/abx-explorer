@@ -1,6 +1,8 @@
 # Once a day, check the files the Worker publishes against schema/. A failed run is the
 # signal that the live contracts.json, abx-owners.json or files.json no longer has the shape the page
 # and find3r read, whatever changed it (a Worker deploy, an upstream reply, a hand edit).
+# For files.json it also fails when the index (generatedAt) is over 6 hours old, or the last finished
+# pass over the collections' dependency lists (uses.checkedAt) is over 48 hours old or missing.
 name: Live data
 
 on:
@@ -28,4 +30,4 @@ jobs:
         run: |
           node tools/check-data.mjs contracts https://abx.thebenmeadows.com/contracts.json
           node tools/check-data.mjs owners https://abx.thebenmeadows.com/abx-owners.json
-          node tools/check-data.mjs files https://abx.thebenmeadows.com/files.json --max-age-hours 6
+          node tools/check-data.mjs files https://abx.thebenmeadows.com/files.json --max-age-hours 6 --max-uses-age-hours 48

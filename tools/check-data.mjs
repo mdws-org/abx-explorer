@@ -148,12 +148,36 @@ async function readInput(src) {
   return JSON.parse(readFileSync(src, 'utf8'));
 }
 
+/** Age limits, in hours. maxAge: generatedAt must be that recent (files.json moves it only when the index is
+    current). maxUsesAge: uses.checkedAt, the last finished pass over every collection's dependency list, must
+    exist and be that recent and not in the future. Returns the problems found. */
+export function ageProblems(value, { maxAge, maxUsesAge } = {}, now = Date.now()) {
+  const errs = [];
+  if (maxAge && value && typeof value.generatedAt === 'string') {
+    const hours = (now - Date.parse(value.generatedAt)) / 3_600_000;
+    if (!(hours <= maxAge)) errs.push(`generatedAt ${value.generatedAt} is ${hours.toFixed(1)} hours old, over ${maxAge}`);
+  }
+  if (maxUsesAge) {
+    const at = value && value.uses ? value.uses.checkedAt : undefined;
+    const hours = typeof at === 'string' ? (now - Date.parse(at)) / 3_600_000 : NaN;
+    if (typeof at !== 'string') errs.push('uses: no pass over the collections has finished (uses.checkedAt is not set)');
+    else if (!(hours >= 0)) errs.push(`uses.checkedAt ${at} is not a past time`);
+    else if (!(hours <= maxUsesAge)) errs.push(`uses.checkedAt ${at} is ${hours.toFixed(1)} hours old, over ${maxUsesAge}`);
+  }
+  return errs;
+}
+
+/** Take `--name N` out of argv: [the number or null, argv without the pair, whether the flag was given]. */
+function takeHours(argv, name) {
+  const at = argv.indexOf(name);
+  return at < 0 ? [null, argv, false] : [Number(argv[at + 1]), argv.filter((_, i) => i !== at && i !== at + 1), true];
+}
+
 async function main(argv) {
-  const at = argv.indexOf('--max-age-hours');
-  const maxAge = at >= 0 ? Number(argv[at + 1]) : null;
-  const [kind, ...inputs] = at >= 0 ? argv.filter((_, i) => i !== at && i !== at + 1) : argv;
-  if (!kind || !inputs.length || (at >= 0 && !(maxAge > 0))) {
-    console.error('usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ... [--max-age-hours N]');
+  const [maxAge, rest, askedAge] = takeHours(argv, '--max-age-hours');
+  const [maxUsesAge, [kind, ...inputs], askedUses] = takeHours(rest, '--max-uses-age-hours');
+  if (!kind || !inputs.length || (askedAge && !(maxAge > 0)) || (askedUses && !(maxUsesAge > 0))) {
+    console.error('usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ... [--max-age-hours N] [--max-uses-age-hours N]');
     return 2;
   }
   let failed = 0;
@@ -162,11 +186,7 @@ async function main(argv) {
     try {
       const value = await readInput(src);
       errs = checkData(kind, value);
-      // --max-age-hours: the file's generatedAt must be that recent (files.json moves it only when the index is current).
-      if (maxAge && value && typeof value.generatedAt === 'string') {
-        const hours = (Date.now() - Date.parse(value.generatedAt)) / 3_600_000;
-        if (!(hours <= maxAge)) errs.push(`generatedAt ${value.generatedAt} is ${hours.toFixed(1)} hours old, over ${maxAge}`);
-      }
+      errs.push(...ageProblems(value, { maxAge, maxUsesAge }));
     } catch (e) {
       if (e instanceof SchemaError) { console.error(`schema error: ${e.message}`); return 2; }
       errs = [`could not read: ${e.message}`];
