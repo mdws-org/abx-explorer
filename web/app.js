@@ -956,6 +956,8 @@ async function main() {
     const when = new Date(data.value.generated * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
     const stale = Date.now() / 1000 - data.value.generated > 3600 ? ' · this data is over an hour old, so recent changes may be missing' : '';
     $('#meta').textContent = `${state.all.length} collections on ${chains} chains · read ${when}${failed.length ? ` · not yet read: ${failed.join(', ')}` : ''}${stale}`;
+    // The Files section names collections from this list and may have drawn before it arrived.
+    document.dispatchEvent(new Event('abx:collections'));
     renderLog(news.status === 'fulfilled' ? news.value.entries || [] : [], state.all);
     renderFilters();
     renderData();
