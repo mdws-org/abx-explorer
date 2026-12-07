@@ -193,3 +193,14 @@ for (const c of viewCases.spaces) test(`view spaces: ${c.name}`, () => assert.eq
 for (const c of viewCases.same) test(`view same: ${c.name}`, () => { assert.equal(sameView(c.a, c.b), c.same); assert.equal(sameView(c.b, c.a), c.same); });
 for (const c of viewCases.title) test(`view title: ${c.name}`, () => assert.equal(titleFor(c.view, c.label), c.title));
 for (const c of viewCases.usesNote) test(`view uses note: ${c.name}`, () => assert.equal(usesNote(c.uses), c.note));
+
+/* The libraries one collection names: tools/files-libs-cases.json. */
+const libCases = JSON.parse(readFileSync(new URL('./files-libs-cases.json', import.meta.url), 'utf8'));
+for (const c of libCases.cases) {
+  test(`libs of: ${c.name}`, () => {
+    const idx = c.noUses ? { ...cases.index } : { ...cases.index, uses: usedCases.uses };
+    if (c.truncated) idx.uses = { ...idx.uses, collections: idx.uses.collections.map((u) => (`${u.chain}:${u.address}` === c.key ? { ...u, truncated: true } : u)) };
+    if (c.registryPoints) idx.registry = { ...idx.registry, deps: idx.registry.deps.map((d) => (d.name === c.registryPoints.name ? { ...d, fileCid: c.registryPoints.cid } : d)) };
+    assert.deepEqual(plain(root.abxFiles.libsOf(prepare(idx, cases.libraries), c.key)), { read: c.read, truncated: c.truncated, libs: c.libs });
+  });
+}

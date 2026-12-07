@@ -759,9 +759,22 @@ async function readDepends(c) {
     };
 }
 
-function renderDepends(el, facts) {
+function renderDepends(el, facts, libs) {
     el.innerHTML = abxDepends.rows(facts).map((r) =>
-        `<dt>${esc(r.label)}</dt><dd><span class="dep">${esc(DEP_STATE[r.state] || DEP_STATE.unknown)}</span> ${esc(r.text)}</dd>`).join('');
+        `<dt>${esc(r.label)}</dt><dd><span class="dep">${esc(DEP_STATE[r.state] || DEP_STATE.unknown)}</span> ${esc(r.text)}</dd>`).join('') + librariesRow(libs);
+}
+
+/* The registry libraries the collection names, from the Files index (window.abxFilesLibs): each one stored on
+   ABX FS links to its file there, or to a search when several files hold its bytes. */
+function librariesRow(libs) {
+    if (!libs || !libs.libs.length) return '';
+    const one = (l) => {
+        if (!l.cids.length) return `${esc(l.name)} (not on ABX FS)`;
+        const href = l.cids.length === 1 ? libs.linkFor({ file: l.cids[0] }) : libs.linkFor({ q: l.name });
+        return `<a href="${esc(href)}" title="${l.cids.length === 1 ? 'Open this file in Files' : `${l.cids.length} files on ABX FS hold these bytes`}">${esc(l.name)}</a>`;
+    };
+    const cut = libs.truncated ? ' The list was longer than this page reads, so more may be named.' : '';
+    return `<dt>Libraries</dt><dd>${libs.libs.map(one).join(', ')}.${cut}</dd>`;
 }
 
 /* The newest detail view's list: { c, sample(token) }. The first token read for the mints grid fills in what
@@ -773,8 +786,12 @@ function startDepends(c, el, listed) {
     const draw = () => {
         if (!facts || !el.isConnected) return;   // the view was closed or replaced
         const t = token && { uri: token.uri, image: token.meta.image, animation: token.meta.animation_url };
-        renderDepends(el, { ...facts, sample: t || null });
+        renderDepends(el, { ...facts, sample: t || null }, libs);
     };
+    let libs = null;
+    if (typeof window.abxFilesLibs === 'function') {
+        window.abxFilesLibs(`${c.chainId}:${c.address}`).then((l) => { libs = l; draw(); }, () => {});
+    }
     // The first token read stays the sample: rows do not change as more of the grid loads.
     dependsView = { c, sample: (t) => { if (!token) { token = t; draw(); } } };
     readDepends(c).then((f) => { facts = f; draw(); }, () => { el.innerHTML = '<dt>Contract</dt><dd>Could not be read.</dd>'; });

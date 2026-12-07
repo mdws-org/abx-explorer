@@ -95,7 +95,12 @@
                 uses.get(name).push(`${c.chain}:${c.address}`);
             }
         }
-        return { files, dirs, tops, registry: index.registry || { checkedAt: null, deps: [] }, uses, usesRead: !!read };
+        // Collection -> the library names it gives, in its own order, and whether its list was cut short.
+        const usesOf = new Map();
+        for (const c of (read ? read.collections : [])) {
+            usesOf.set(`${c.chain}:${c.address}`, { names: [...new Set((c.deps || []).map((d) => d.name).filter(Boolean))], truncated: c.truncated === true });
+        }
+        return { files, dirs, tops, registry: index.registry || { checkedAt: null, deps: [] }, uses, usesOf, usesRead: !!read };
     }
 
     const label = (f) => (f.lib ? `${f.lib.name} ${f.lib.version}` : null);
@@ -246,6 +251,23 @@
         return { dep, loads: !!(reg && reg.fileCid && reg.fileCid === file.cid), collections: [...(model.uses.get(dep) || [])], read: model.usesRead };
     }
 
+    /** The registry libraries one collection names (key "<chain>:<address>"), each with the ABX FS files that
+        hold its bytes: the one the registry points at first, then by CID. `read` is whether the index holds the
+        dependency reads at all; `truncated` whether this collection's list was cut short when read. */
+    function libsOf(model, key) {
+        const k = typeof key === 'string' ? key.toLowerCase() : '';
+        const u = model.usesOf.get(k);
+        const out = { read: model.usesRead, truncated: !!(u && u.truncated), libs: [] };
+        if (!u) return out;
+        for (const name of u.names) {
+            const reg = ((model.registry && model.registry.deps) || []).find((d) => d.name === name);
+            const cids = [...model.files.values()].filter((f) => f.lib && f.lib.dep === name).map((f) => f.cid)
+                .sort((a, b) => (reg && reg.fileCid === b ? 1 : 0) - (reg && reg.fileCid === a ? 1 : 0) || (a < b ? -1 : 1));
+            out.libs.push({ name, cids });
+        }
+        return out;
+    }
+
     const MIME_EXT = {
         'application/javascript': 'js', 'text/javascript': 'js', 'text/html': 'html', 'text/css': 'css', 'text/plain': 'txt',
         'text/markdown': 'md', 'application/json': 'json', 'application/xml': 'xml', 'text/xml': 'xml', 'image/svg+xml': 'svg',
@@ -369,5 +391,5 @@
         return f ? row(f) : null;
     }
 
-    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, mimeNames, folderByContents, CHAIN_NAMES };
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, libsOf, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
