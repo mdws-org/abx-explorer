@@ -332,6 +332,8 @@ function wire() {
         shown = PAGE; here(true); render();
         $('#files').scrollIntoView();
     });
+    // Collection names and links come from the page's collection list, which can arrive after the first draw.
+    document.addEventListener('abx:collections', () => { if (model) render(); });
     window.addEventListener('popstate', () => {
         clearTimeout(t);
         Object.assign(ui, F.parseLink(location.search));
