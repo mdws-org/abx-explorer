@@ -175,3 +175,11 @@ test('used by: a registry that points the name at another file does not make thi
   assert.equal(got.loads, false);
   assert.deepEqual(plain(got.collections), c.collections);
 });
+
+test('links: a long search with a character pair at the limit is cut whole, in the address and read back', () => {
+  const q = 'a'.repeat(199) + '\u{1F50E}' + 'b';
+  const link = linkFor({ q, file: null, folder: null });
+  const back = parseLink(link.split('#')[0]).q;
+  assert.equal(back, 'a'.repeat(199) + '\u{1F50E}');
+  assert.equal(parseLink('?q=' + encodeURIComponent(q)).q, back);
+});

@@ -303,6 +303,9 @@
     const CID = /^0x[0-9a-f]{64}$/;
     const MAX_Q = 200;
 
+    /** Search text at its length limit, counted in whole characters so a pair is never split. */
+    const cut = (q) => (q.length > MAX_Q ? Array.from(q).slice(0, MAX_Q).join('') : q);
+
     /** The view an address asks for. Anything that is not a CID, or cannot be decoded, is ignored. */
     function parseLink(search) {
         const view = { q: '', file: null, folder: null };
@@ -317,7 +320,7 @@
         const cid = (v) => { const c = String(v || '').toLowerCase(); return CID.test(c) ? c : null; };
         view.file = cid(got.file);
         if (!view.file) view.folder = cid(got.folder);
-        if (!view.file && !view.folder && got.q) view.q = got.q.slice(0, MAX_Q);
+        if (!view.file && !view.folder && got.q) view.q = cut(got.q);
         return view;
     }
 
@@ -326,7 +329,7 @@
         const v = view || {};
         if (v.file && CID.test(v.file)) return `?file=${v.file}#files`;
         if (v.folder && CID.test(v.folder)) return `?folder=${v.folder}#files`;
-        const q = String(v.q || '').trim().slice(0, MAX_Q);
+        const q = cut(String(v.q || '').trim());
         return q ? `?q=${encodeURIComponent(q).replace(/%20/g, '+')}#files` : '#files';
     }
 
