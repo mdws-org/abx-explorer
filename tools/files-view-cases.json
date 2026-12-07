@@ -1,0 +1,43 @@
+{
+  "_comment": "Cases for the Files section's view state beyond tools/files-links-cases.json: the unnamed-files switch in the address, a search of only spaces, whether two views are the same, the tab title for a view, and the note saying when the dependency data was read. Run by tools/files.test.mjs against web/files.js. Written before the code. A view is {q, file, folder} plus an optional `unnamed` flag.",
+  "unnamed": [
+    { "name": "no parameter: off", "search": "", "on": false },
+    { "name": "unnamed=1: on", "search": "?unnamed=1", "on": true },
+    { "name": "with a search", "search": "?q=p5&unnamed=1", "on": true },
+    { "name": "any other value: off", "search": "?unnamed=yes", "on": false },
+    { "name": "a longer parameter name is not it", "search": "?notunnamed=1", "on": false }
+  ],
+  "build": [
+    { "name": "catalogue with the switch on", "view": { "q": "", "file": null, "folder": null, "unnamed": true }, "link": "?unnamed=1#files" },
+    { "name": "a search with the switch on", "view": { "q": "p5", "file": null, "folder": null, "unnamed": true }, "link": "?q=p5&unnamed=1#files" },
+    { "name": "the switch off adds nothing", "view": { "q": "p5", "file": null, "folder": null, "unnamed": false }, "link": "?q=p5#files" },
+    { "name": "one file ignores the switch", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null, "unnamed": true }, "link": "?file=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#files" },
+    { "name": "one folder ignores the switch", "view": { "q": "", "file": null, "folder": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "unnamed": true }, "link": "?folder=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#files" }
+  ],
+  "spaces": [
+    { "name": "a search of only spaces is no search", "search": "?q=+++", "q": "" },
+    { "name": "encoded spaces too", "search": "?q=%20%20", "q": "" },
+    { "name": "spaces around a word are kept for the box", "search": "?q=+p5", "q": " p5" }
+  ],
+  "same": [
+    { "name": "the same file", "a": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "b": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "same": true },
+    { "name": "two files", "a": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "b": { "q": "", "file": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "folder": null }, "same": false },
+    { "name": "a file and the folder with the same CID", "a": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "b": { "q": "", "file": null, "folder": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }, "same": false },
+    { "name": "the catalogue twice", "a": { "q": "", "file": null, "folder": null }, "b": { "q": "  ", "file": null, "folder": null }, "same": true },
+    { "name": "a search and the catalogue", "a": { "q": "p5", "file": null, "folder": null }, "b": { "q": "", "file": null, "folder": null }, "same": false },
+    { "name": "the switch differs", "a": { "q": "", "file": null, "folder": null, "unnamed": true }, "b": { "q": "", "file": null, "folder": null }, "same": false }
+  ],
+  "title": [
+    { "name": "the catalogue has no title of its own", "view": { "q": "", "file": null, "folder": null }, "title": null },
+    { "name": "a search", "view": { "q": " p5 1.9 ", "file": null, "folder": null }, "title": "p5 1.9 - Files - ABX Explorer" },
+    { "name": "a named file", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "label": "p5-1.9.0.min.js", "title": "p5-1.9.0.min.js - Files - ABX Explorer" },
+    { "name": "a file or folder with no name uses its short CID", "view": { "q": "", "file": null, "folder": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }, "label": "", "title": "0xbbbb…bbbb - Files - ABX Explorer" },
+    { "name": "a very long search is shortened", "view": { "q": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "file": null, "folder": null }, "title": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA… - Files - ABX Explorer" }
+  ],
+  "usesNote": [
+    { "name": "a finished pass", "uses": { "checkedAt": "2026-12-07T09:07:41.000Z", "collections": [] }, "note": "dependencies read 2026-12-07 09:07 UTC" },
+    { "name": "no pass finished yet", "uses": { "checkedAt": null, "collections": [] }, "note": "dependencies not read yet" },
+    { "name": "an index without the data", "uses": null, "note": "dependencies not read yet" },
+    { "name": "a time that is not a date", "uses": { "checkedAt": "soon", "collections": [] }, "note": "dependencies not read yet" }
+  ]
+}
