@@ -48,6 +48,15 @@ function collectionLink(key, text) {
     return `<a href="#c-${esc(key.replace(':', '-'))}" data-k="${esc(key)}" title="Open this collection">${esc(text)}</a>`;
 }
 
+/* "collection: <its name>" as a link to the collection, or '' when collectionLink has none. `fallback` names it
+   when the collection list has no name for it. */
+function collectionLabel(key, fallback) {
+    const all = typeof state === 'object' && state && Array.isArray(state.all) ? state.all : [];
+    const c = key ? all.find((x) => `${x.chainId}:${x.address}` === key) : null;
+    const link = collectionLink(key, (c && c.name) || fallback || (key ? short(key.split(':')[1]) : ''));
+    return link ? `collection: ${link}` : '';
+}
+
 /* The collections that name the library a file is (F.usedBy), each a link to its detail view. The line adds
    that the registry points the name at this file when it does. */
 const MAX_USED = 6;
@@ -62,7 +71,7 @@ function usedByLine(cid) {
     };
     const n = u.collections.length, more = n - MAX_USED;
     const list = u.collections.slice(0, MAX_USED).map(one).join(', ') + (more > 0 ? ` and ${more} more` : '');
-    const lead = `${n} collection${n === 1 ? ' names' : 's name'} ${esc(u.dep)} as a dependency${u.loads ? ', and the registry points that name at this file' : ''}`;
+    const lead = `${n} collection${n === 1 ? ' names' : 's name'} it as a dependency${u.loads ? ', and the registry points that name at this file' : ''}`;
     return `<br><span class="hint">${lead}: ${list}.</span>`;
 }
 
@@ -94,8 +103,9 @@ function fileRow(r) {
     const lab = r.label && r.label !== r.name ? ` <span class="tag" title="Same bytes as ${esc(r.lib.source)}">${esc(r.label)}</span>` : (r.label ? ' <span class="tag">library</span>' : '');
     const where = p ? `in folder ${viewLink({ folder: p.root }, short(p.root), `Link to this folder: ${p.root}`)}` + (r.paths.length > 1 ? ` and ${r.paths.length - 1} more` : '') : (r.unnamed ? 'no folder names it' : 'stored on its own');
     const pr = r.projects[0];
-    const org = pr && pr.org ? (collectionLink(pr.collection, pr.org) || esc(pr.org)) : '';
-    const proj = !pr ? '' : pr.name ? ` · ${esc(pr.name)}${org ? ` (${org})` : ''}` : ` · a project${org ? ` of ${org}` : ''}`;
+    const coll = pr && pr.org ? collectionLabel(pr.collection, pr.org) : '';
+    const org = pr && pr.org && !coll ? esc(pr.org) : '';
+    const proj = !pr ? '' : (pr.name ? ` · ${esc(pr.name)}${org ? ` (${org})` : ''}` : ` · a project${org ? ` of ${org}` : ''}`) + (coll ? ` · ${coll}` : '');
     return `<tr>
         <td class="name"><span class="fname"${r.unnamed ? ` title="${esc(r.cid)}"` : ''}>${esc(r.unnamed ? `Unnamed file ${short(r.cid)}` : r.name)}</span>${lab}
             <br><span class="hint">${where}${proj} · ${viewLink({ file: r.cid }, short(r.cid), `Link to this file: ${r.cid}`)}${r.codec ? ` · stored ${esc(r.codec)}` : ''}</span>
@@ -115,7 +125,7 @@ function folderRows(f) {
     const isOpen = open.has(f.cid);
     let html = `<tr class="folder${isOpen ? ' is-open' : ''}">
         <td class="name"><button class="fold" type="button" data-cid="${esc(f.cid)}" aria-expanded="${isOpen}">${title}</button>
-            <br><span class="hint">${viewLink({ folder: f.cid }, short(f.cid), `Link to this folder: ${f.cid}`)} · ${f.collection && collectionLink(f.collection, 'collection') ? `${collectionLink(f.collection, 'collection')} · ` : ''}${openLinks(f.chains[0], f.cid, '')}</span></td>
+            <br><span class="hint">${viewLink({ folder: f.cid }, short(f.cid), `Link to this folder: ${f.cid}`)} · ${collectionLabel(f.collection) ? `${collectionLabel(f.collection)} · ` : ''}${openLinks(f.chains[0], f.cid, '')}</span></td>
         <td>${esc(chainNames(f.chains))}</td>
         <td class="r">${f.read ? `${f.fileCount} file${f.fileCount === 1 ? '' : 's'}` : '<span class="dim">reading</span>'}</td>
         <td class="r">${esc(day(f.time))}</td>
