@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Source of web/card.png, the link-preview image: the address of one file on ABX FS (p5 1.9.0) in four rows,
+     with the four characters at each end lit, the ones the page prints as its short form.
+     Render at 1200 x 630, device scale factor 2, and save as web/card.png. -->
+<html><head><meta charset="utf-8"><title>ABX Explorer link-preview card</title><style>
+@font-face { font-family: "Public Sans"; src: url("../web/publicsans.woff2") format("woff2"); font-weight: 400 700; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1200px; height: 630px; background: #000; overflow: hidden; }
+body { font-family: "Public Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #a3a3a3; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.card { position: relative; width: 1200px; height: 630px; }
+.foot { position: absolute; left: 72px; right: 72px; display: flex; align-items: baseline; justify-content: space-between; }
+.name { font-size: 52px; font-weight: 700; color: #fff; letter-spacing: -0.02em; line-height: 1; }
+.say { font-size: 34px; color: #cfcfcf; line-height: 1; }
+
+.cid { position: absolute; left: 72px; top: 56px; width: 1056px; }
+.cid div { display: flex; justify-content: space-between; height: 104px; }
+.cid i { font-style: normal; font-size: 100px; line-height: 104px; color: #565656; width: 60px; text-align: center; }
+.cid i.on { color: #e5e5e5; }
+.foot { top: 506px; }
+</style></head><body><div class="card"><div class="cid mono"><div><i class="on">8</i><i class="on">4</i><i class="on">4</i><i class="on">b</i><i>e</i><i>c</i><i>3</i><i>f</i><i>0</i><i>1</i><i>d</i><i>7</i><i>c</i><i>7</i><i>9</i><i>1</i></div><div><i>f</i><i>f</i><i>6</i><i>a</i><i>3</i><i>f</i><i>d</i><i>e</i><i>5</i><i>f</i><i>b</i><i>5</i><i>a</i><i>b</i><i>c</i><i>d</i></div><div><i>e</i><i>3</i><i>5</i><i>d</i><i>9</i><i>e</i><i>6</i><i>1</i><i>5</i><i>a</i><i>b</i><i>b</i><i>e</i><i>0</i><i>5</i><i>6</i></div><div><i>0</i><i>d</i><i>f</i><i>6</i><i>2</i><i>c</i><i>a</i><i>0</i><i>d</i><i>7</i><i>f</i><i>e</i><i class="on">9</i><i class="on">5</i><i class="on">7</i><i class="on">8</i></div></div>
+<div class="foot"><span class="name">ABX Explorer</span><span class="say">Search every file on ABX FS</span></div></div></body></html>
