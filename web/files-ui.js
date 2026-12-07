@@ -328,16 +328,19 @@ function wire() {
     $('#fq').value = ui.q;
     $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; shown = PAGE; render(); here(); }, 120); });
     // Links to one file or folder, and the way back, change the view in place instead of loading the page again.
-    $('#files').addEventListener('click', (e) => {
-        const a = e.target.closest('a[href^="?file="], a[href^="?folder="], a#f-all');
+    // Listened for on the whole page: a collection's detail view links its libraries to their files here.
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest('a[href^="?file="], a[href^="?folder="], a[href^="?q="], a#f-all');
         if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         e.preventDefault();
+        for (const d of document.querySelectorAll('dialog[open]')) d.close();
+        ensure();
         clearTimeout(t); // a search still waiting to run must not replace the view being opened
         // "Show all folders" also turns the unnamed-files switch off; a file or folder link leaves it alone.
         const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: ui.unnamed };
         const same = F.sameView(next, ui);
         Object.assign(ui, next);
-        $('#fq').value = '';
+        $('#fq').value = next.q;
         shown = PAGE; if (!same) here(true); render();
         $('#files').scrollIntoView();
     });
@@ -428,9 +431,16 @@ async function load() {
     }
 }
 
+// The index is loaded once, by whichever asks first: the section coming near the screen, a link, or a detail view.
+let loading = null;
+const ensure = () => loading || (loading = load());
+/* For the collection detail view (web/app.js): the libraries a collection names and their files here, or null
+   when the index could not be loaded. */
+window.abxFilesLibs = (key) => ensure().then(() => (model ? { ...F.libsOf(model, key), linkFor: F.linkFor } : null));
+
 wire();
 const sec = $('#files');
-if (linked) { load(); planner(); } else if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); load(); planner(); } }, { rootMargin: '800px 0px' });
+if (linked) { ensure(); planner(); } else if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); ensure(); planner(); } }, { rootMargin: '800px 0px' });
     io.observe(sec);
-} else load();
+} else ensure();

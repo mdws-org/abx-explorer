@@ -1,0 +1,23 @@
+{
+  "_comment": "Cases for libsOf in web/files.js: the registry libraries one collection names (from the index's `uses`), each with the ABX FS files holding that library's bytes, for the collection detail view's Depends-on list. Run by tools/files.test.mjs. Written before the code. The index is the `index` of tools/files-cases.json with the `uses` of tools/files-usedby-cases.json, unless a case sets `noUses`, `truncated` (marks that collection's entry) or `registryPoints` (the registry points that name at that file). `libs` lists names in the order the collection names them, each once; `cids` are the files with those bytes, the one the registry points at first, then by CID. Dependencies loaded from a contract are not listed.",
+  "cases": [
+    { "name": "one library, stored twice on ABX FS", "key": "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "read": true, "truncated": false,
+      "libs": [{ "name": "p5@1.9.0", "cids": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"] }] },
+    { "name": "a contract dependency is left out; names keep their order", "key": "1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "read": true, "truncated": false,
+      "libs": [{ "name": "p5@1.9.0", "cids": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"] },
+               { "name": "three@0.160.0", "cids": ["0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8"] }] },
+    { "name": "a name given twice is listed once", "key": "1:0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "read": true, "truncated": false,
+      "libs": [{ "name": "p5@1.9.0", "cids": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"] }] },
+    { "name": "a library with no file on ABX FS", "key": "1:0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", "read": true, "truncated": false,
+      "libs": [{ "name": "ethers@6.17.0", "cids": [] }] },
+    { "name": "a collection that names nothing", "key": "1:0x9999999999999999999999999999999999999999", "read": true, "truncated": false, "libs": [] },
+    { "name": "the key's address in capitals", "key": "1:0xD4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4D4", "read": true, "truncated": false,
+      "libs": [{ "name": "ethers@6.17.0", "cids": [] }] },
+    { "name": "an index without the dependency data", "key": "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "noUses": true, "read": false, "truncated": false, "libs": [] },
+    { "name": "a list that was cut says so", "key": "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "truncated": true, "read": true,
+      "libs": [{ "name": "p5@1.9.0", "cids": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"] }] },
+    { "name": "the file the registry points at comes first", "key": "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "registryPoints": { "name": "p5@1.9.0", "cid": "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a" }, "read": true, "truncated": false,
+      "libs": [{ "name": "p5@1.9.0", "cids": ["0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a", "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578"] }] },
+    { "name": "no key", "key": null, "read": true, "truncated": false, "libs": [] }
+  ]
+}
