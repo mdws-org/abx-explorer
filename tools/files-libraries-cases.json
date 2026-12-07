@@ -1,0 +1,32 @@
+{
+  "_comment": "Cases for the Files section's Libraries view (web/files.js: libraries, wantsLibraries, and linkFor/sameView with a `libraries` flag). Run by tools/files.test.mjs. Written before the code. The index is the `index` of tools/files-cases.json with the `uses` of tools/files-usedby-cases.json; its registry lists p5@1.0.0, p5@1.9.0 and three@0.160.0, and points only three@0.160.0 at a file. `rows` is the whole list in order: most collections first, then by name. `cids` are the ABX FS files holding the library's bytes (the one the registry points at first, then by CID); `points` is whether the registry points the name at one of them; `collections` the keys of the collections naming it, Ethereum first then by address. A name collections give that the registry does not list (ethers@6.17.0) is not a row.",
+  "rows": [
+    { "name": "p5@1.9.0", "cids": ["0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578", "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a"], "points": false,
+      "collections": ["1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "1:0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"] },
+    { "name": "three@0.160.0", "cids": ["0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8"], "points": true, "collections": ["1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"] },
+    { "name": "p5@1.0.0", "cids": [], "points": false, "collections": [] }
+  ],
+  "counts": { "libraries": 3, "stored": 2 },
+  "noUses": { "_comment": "Without the dependency data every row has no collections and the order is by name.", "names": ["p5@1.0.0", "p5@1.9.0", "three@0.160.0"] },
+  "wants": [
+    { "name": "no parameter: off", "search": "", "on": false },
+    { "name": "view=libraries: on", "search": "?view=libraries", "on": true },
+    { "name": "another view: off", "search": "?view=folders", "on": false },
+    { "name": "beside other parameters", "search": "?utm_source=x&view=libraries", "on": true },
+    { "name": "a longer parameter name is not it", "search": "?preview=libraries", "on": false }
+  ],
+  "build": [
+    { "name": "the libraries view", "view": { "q": "", "file": null, "folder": null, "libraries": true }, "link": "?view=libraries#files" },
+    { "name": "it has no search or unnamed switch of its own", "view": { "q": "p5", "file": null, "folder": null, "unnamed": true, "libraries": true }, "link": "?view=libraries#files" },
+    { "name": "one file wins over it", "view": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null, "libraries": true }, "link": "?file=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#files" },
+    { "name": "off adds nothing", "view": { "q": "p5", "file": null, "folder": null, "libraries": false }, "link": "?q=p5#files" }
+  ],
+  "same": [
+    { "name": "the libraries view twice", "a": { "q": "", "file": null, "folder": null, "libraries": true }, "b": { "q": "x", "file": null, "folder": null, "libraries": true }, "same": true },
+    { "name": "libraries and the catalogue", "a": { "q": "", "file": null, "folder": null, "libraries": true }, "b": { "q": "", "file": null, "folder": null }, "same": false },
+    { "name": "a file with the flag set is still that file", "a": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null, "libraries": true }, "b": { "q": "", "file": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "folder": null }, "same": true }
+  ],
+  "title": [
+    { "name": "the libraries view", "view": { "q": "", "file": null, "folder": null, "libraries": true }, "title": "Libraries - Files - ABX Explorer" }
+  ]
+}

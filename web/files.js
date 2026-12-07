@@ -259,13 +259,26 @@
         const u = model.usesOf.get(k);
         const out = { read: model.usesRead, truncated: !!(u && u.truncated), libs: [] };
         if (!u) return out;
-        for (const name of u.names) {
-            const reg = ((model.registry && model.registry.deps) || []).find((d) => d.name === name);
-            const cids = [...model.files.values()].filter((f) => f.lib && f.lib.dep === name).map((f) => f.cid)
-                .sort((a, b) => (reg && reg.fileCid === b ? 1 : 0) - (reg && reg.fileCid === a ? 1 : 0) || (a < b ? -1 : 1));
-            out.libs.push({ name, cids });
-        }
+        for (const name of u.names) out.libs.push({ name, cids: filesOf(model, name) });
         return out;
+    }
+
+    /** The ABX FS files holding a registry library's bytes: the one the registry points at first, then by CID. */
+    function filesOf(model, name) {
+        const reg = ((model.registry && model.registry.deps) || []).find((d) => d.name === name);
+        return [...model.files.values()].filter((f) => f.lib && f.lib.dep === name).map((f) => f.cid)
+            .sort((a, b) => (reg && reg.fileCid === b ? 1 : 0) - (reg && reg.fileCid === a ? 1 : 0) || (a < b ? -1 : 1));
+    }
+
+    /** Every library the registry lists, for the Libraries view: its files here, whether the registry points the
+        name at one of them, and the collections naming it. Most collections first, then by name. `stored` counts
+        the libraries with a file here. */
+    function libraries(model) {
+        const rows = ((model.registry && model.registry.deps) || []).map((d) => {
+            const cids = filesOf(model, d.name);
+            return { name: d.name, cids, points: !!(d.fileCid && cids.includes(d.fileCid)), collections: [...(model.uses.get(d.name) || [])] };
+        }).sort((a, b) => b.collections.length - a.collections.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        return { rows, libraries: rows.length, stored: rows.filter((r) => r.cids.length).length };
     }
 
     const MIME_EXT = {
@@ -351,6 +364,7 @@
         const v = view || {};
         if (v.file && CID.test(v.file)) return `?file=${v.file}#files`;
         if (v.folder && CID.test(v.folder)) return `?folder=${v.folder}#files`;
+        if (v.libraries) return '?view=libraries#files';
         const q = cut(String(v.q || '').trim());
         const parts = [q ? `q=${encodeURIComponent(q).replace(/%20/g, '+')}` : '', v.unnamed ? 'unnamed=1' : ''].filter(Boolean);
         return parts.length ? `?${parts.join('&')}#files` : '#files';
@@ -361,9 +375,14 @@
         return String(search || '').replace(/^\?/, '').split('&').includes('unnamed=1');
     }
 
+    /** Whether an address asks for the Libraries view (view=libraries). */
+    function wantsLibraries(search) {
+        return String(search || '').replace(/^\?/, '').split('&').includes('view=libraries');
+    }
+
     /** Whether two views show the same thing, so opening one from the other is no step in history. */
     function sameView(a, b) {
-        const k = (v) => { const x = v || {}; return x.file ? `f${x.file}` : x.folder ? `d${x.folder}` : `q${String(x.q || '').trim()}|${x.unnamed ? 1 : 0}`; };
+        const k = (v) => { const x = v || {}; return x.file ? `f${x.file}` : x.folder ? `d${x.folder}` : x.libraries ? 'libraries' : `q${String(x.q || '').trim()}|${x.unnamed ? 1 : 0}`; };
         return k(a) === k(b);
     }
 
@@ -373,7 +392,7 @@
     function titleFor(view, label) {
         const v = view || {};
         const cid = v.file || v.folder;
-        let what = cid ? (label || `${cid.slice(0, 6)}…${cid.slice(-4)}`) : String(v.q || '').trim();
+        let what = cid ? (label || `${cid.slice(0, 6)}…${cid.slice(-4)}`) : v.libraries ? 'Libraries' : String(v.q || '').trim();
         if (!what) return null;
         if (Array.from(what).length > MAX_TITLE) what = `${Array.from(what).slice(0, MAX_TITLE - 1).join('')}…`;
         return `${what} - Files - ABX Explorer`;
@@ -391,5 +410,5 @@
         return f ? row(f) : null;
     }
 
-    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, libsOf, mimeNames, folderByContents, CHAIN_NAMES };
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, wantsLibraries, libraries, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, libsOf, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
