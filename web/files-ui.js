@@ -29,13 +29,14 @@ const PAGE = 25, MAX_DROP_BYTES = 64_000_000, MAX_DROP_FILES = 2000, MAX_LIVE = 
 
 let model = null, index = null, shown = PAGE, open = new Set(), plannerReady = null;
 // What the address asks for (?file=, ?folder= or ?q=); the page keeps the address in step as the view changes.
-const ui = { ...F.parseLink(location.search), unnamed: false };
-const linked = !!(ui.q || ui.file || ui.folder) || location.hash === '#files';
+const ui = { ...F.parseLink(location.search), unnamed: F.wantsUnnamed(location.search) };
+const PAGE_TITLE = document.title;
+const linked = !!(ui.q || ui.file || ui.folder || ui.unnamed) || location.hash === '#files';
 // The catalogue's address is spelled with the path: a bare "#files" would keep the query of the view being left.
 const CATALOGUE = `${location.pathname}#files`;
 // Browsers limit how often the address may be rewritten; the view is right either way, so a refusal is ignored.
 const here = (push) => {
-    try { history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder) ? F.linkFor(ui) : CATALOGUE); } catch (e) { /* address left as it was */ }
+    try { history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder || ui.unnamed) ? F.linkFor(ui) : CATALOGUE); } catch (e) { /* address left as it was */ }
 };
 const viewLink = (view, text, title) => `<a class="mono" href="${esc(F.linkFor(view))}" title="${esc(title)}">${esc(text)}</a>`;
 
@@ -154,7 +155,12 @@ const FOLDER_HEAD = '<tr><th scope="col">Folder</th><th scope="col">Chain</th><t
 function render() {
     if (!model) return;
     const head = $('#f-head'), body = $('#f-rows'), more = $('#f-more');
-    const read = index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
+    const read = (index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '') + ` · ${F.usesNote(index.uses)}`;
+    const shownItem = ui.file ? F.find(model, ui.file) : ui.folder ? F.folder(model, ui.folder) : null;
+    document.title = F.titleFor(ui, !shownItem ? '' : ui.file ? (shownItem.unnamed ? '' : shownItem.name) : (shownItem.project || '')) || PAGE_TITLE;
+    const chip = $('#f-unnamed');
+    chip.classList.toggle('on', ui.unnamed);
+    chip.setAttribute('aria-pressed', String(ui.unnamed));
     const all = `<a href="${esc(CATALOGUE)}" id="f-all">Show all folders</a>`;
     if (ui.file) {
         const r = F.find(model, ui.file);
@@ -327,24 +333,28 @@ function wire() {
         if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         e.preventDefault();
         clearTimeout(t); // a search still waiting to run must not replace the view being opened
-        Object.assign(ui, F.parseLink(a.id === 'f-all' ? '' : a.getAttribute('href').split('#')[0]));
+        // "Show all folders" also turns the unnamed-files switch off; a file or folder link leaves it alone.
+        const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: ui.unnamed };
+        const same = F.sameView(next, ui);
+        Object.assign(ui, next);
         $('#fq').value = '';
-        shown = PAGE; here(true); render();
+        shown = PAGE; if (!same) here(true); render();
         $('#files').scrollIntoView();
     });
     // Collection names and links come from the page's collection list, which can arrive after the first draw.
     document.addEventListener('abx:collections', () => { if (model) render(); });
     window.addEventListener('popstate', () => {
         clearTimeout(t);
-        Object.assign(ui, F.parseLink(location.search));
+        Object.assign(ui, F.parseLink(location.search), { unnamed: F.wantsUnnamed(location.search) });
         $('#fq').value = ui.q;
         shown = PAGE; render();
     });
     $('#f-unnamed').addEventListener('click', (e) => {
         ui.unnamed = !ui.unnamed;
-        e.currentTarget.classList.toggle('on', ui.unnamed);
-        e.currentTarget.setAttribute('aria-pressed', String(ui.unnamed));
-        shown = PAGE; render();
+        // The switch belongs to the list views: from one file or folder it goes back to the list, as a step in history.
+        const leaving = !!(ui.file || ui.folder);
+        ui.file = ui.folder = null;
+        shown = PAGE; render(); here(leaving);
     });
     $('#f-more').addEventListener('click', () => { shown += PAGE; render(); });
     $('#f-rows').addEventListener('click', (e) => {
