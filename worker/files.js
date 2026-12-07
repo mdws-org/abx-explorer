@@ -161,7 +161,7 @@ export function emptyIndex() {
 
 /** The refresh's own bookkeeping, kept beside the index. */
 export function emptyState() {
-  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, usesAt: 0, usesFailed: 0, lease: 0 };
+  return { span: {}, pendingTx: [], pendingDirs: [], partial: {}, turn: 0, usesAt: 0, usesUnread: [], lease: 0 };
 }
 
 /** Coerce a stored index or state back into shape, so a damaged file restarts cleanly instead of throwing every run. */
@@ -381,21 +381,31 @@ export function decodeDependency(h) {
     `usesAt` (a position in that list, sorted) with `usesKey` (the last collection read), so a list that
     grew or shrank between runs continues after that collection instead of skipping or repeating one.
 
+    A collection listed after the cursor passed its place is read on the next pass.
+
     A collection is kept only while it is listed and names something. A read that fails for one collection
-    leaves what was known about it and counts against the pass: `uses.checkedAt` is stamped only when a
-    pass finishes with every collection read. A batch that fails throws before anything moves. When the
-    budget cannot cover every dependency read of the batch, the collections it does cover are applied and
-    the cursor stops before the first one it does not. */
+    leaves what was known about it and puts it on the pass's unread list. When a pass finishes,
+    `uses.checkedAt` is stamped and `uses.unread` names the collections it could not read. A batch that fails
+    throws before anything moves. When the budget cannot cover every dependency read of the batch, the
+    collections it does cover are applied and the cursor stops before the first one it does not; a collection
+    that alone needs more than the budget left is passed over as unread. */
 export async function readUses(io, index, state, collections) {
   const order = (a, b) => a.chain - b.chain || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0);
   const keyOf = (c) => `${c.chain}:${c.address}`;
   const list = (collections || []).filter((c) => c && Number.isInteger(c.chain) && ADDR.test(c.address)).sort(order);
   if (!list.length) return;
   if (io.left() < 2) { console.warn('files: uses not read, no budget left'); return; }
+  const markUnread = (c) => {
+    if (!Array.isArray(state.usesUnread)) state.usesUnread = [];
+    if (!state.usesUnread.some((u) => keyOf(u) === keyOf(c))) state.usesUnread.push({ chain: c.chain, address: c.address });
+  };
   const finishPass = () => {
-    if (!state.usesFailed) index.uses.checkedAt = new Date(io.now() * 1000).toISOString();
-    else console.warn(`files: uses pass ended with ${state.usesFailed} collection(s) unread`);
-    state.usesFailed = 0;
+    const unread = Array.isArray(state.usesUnread) ? state.usesUnread : [];
+    if (unread.length) console.warn(`files: uses pass ended with ${unread.length} collection(s) unread`);
+    index.uses.checkedAt = new Date(io.now() * 1000).toISOString();
+    index.uses.unread = unread;
+    state.usesUnread = [];
+    delete state.usesFailed;
     state.usesAt = 0;
     delete state.usesKey;
   };
@@ -427,7 +437,12 @@ export async function readUses(io, index, state, collections) {
     if (need > room) break;
     room -= need;
   }
-  if (!done) { console.warn(`files: uses not read, ${keyOf(part[0])} needs more budget than is left`); return; }
+  // A collection that needs more than the whole budget left is passed over as unread, so it cannot hold the rest up.
+  if (!done) {
+    console.warn(`files: uses of ${keyOf(part[0])} not read, it needs more budget than is left`);
+    got[0] = null;
+    done = 1;
+  }
   const calls = [];
   for (let j = 0; j < done; j++) {
     const e = got[j];
@@ -444,7 +459,7 @@ export async function readUses(io, index, state, collections) {
     const c = part[j], e = got[j];
     const deps = Array.isArray(e) ? e : e && e.ok ? e.deps : null;
     if (deps === null) {
-      state.usesFailed = (Number.isInteger(state.usesFailed) ? state.usesFailed : 0) + 1;
+      markUnread(c);
       console.warn(`files: uses of ${keyOf(c)} not read, kept as they were`);
     } else if (deps.length) by.set(keyOf(c), { chain: c.chain, address: c.address, deps, ...(e.truncated ? { truncated: true } : {}) });
     else by.delete(keyOf(c));

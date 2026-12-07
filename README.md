@@ -29,7 +29,7 @@ The page reads the six ABX factory contracts on Ethereum, Base, Arbitrum and Rob
 | `build_site.py` | Copies `web/` into `site/` for publishing |
 | `serve.py` | Serves `web/` on 127.0.0.1:8821 with caching off |
 | `schema/` | JSON Schemas for `contracts.json` and `abx-owners.json`, the two files the Worker publishes and the page and find3r read |
-| `tools/check-data.mjs` | Checks a file or URL against those schemas: `node tools/check-data.mjs contracts\|owners\|files <file or URL>`. For `files.json`, `--max-age-hours N` fails on an old `generatedAt` and `--max-uses-age-hours N` on an old or missing `uses.checkedAt`; the daily Live data workflow uses 6 and 48 |
+| `tools/check-data.mjs` | Checks a file or URL against those schemas: `node tools/check-data.mjs contracts\|owners\|files <file or URL>`. For `files.json`, `--max-age-hours N` fails on an old `generatedAt` and `--max-uses-age-hours N` on an old or missing `uses.checkedAt`, and `--max-uses-unread N` when the last pass left more collections unread; the daily Live data workflow uses 6, 48 and 5 |
 | `web/depends.js` | The rules for the detail view's "Depends on" list: what each contract answer is shown as |
 | `tools/depends-cases.json` | The cases those rules must satisfy, run by `node --test tools/depends.test.mjs` |
 | `tools/data-cases.json` | The cases the schemas must accept or reject, run by `node --test tools/check-data.test.mjs` |

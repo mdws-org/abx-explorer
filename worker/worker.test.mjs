@@ -245,20 +245,45 @@ test('uses: when the budget covers only some collections, those are applied and 
   assert.notEqual(index.uses.checkedAt, null);
 });
 
-test('uses: a first collection that needs more than the budget moves nothing', async () => {
+test('uses: a collection that alone needs more than the budget is passed over as unread, and the rest are read', async () => {
   const index = emptyUses(), state = {};
-  await readUses(usesIo({ [addrOf(1)]: 100 }, 3), index, state, [col(1), col(2)]);
-  assert.deepEqual(index.uses.collections, []);
-  assert.equal(state.usesAt || 0, 0);
+  const known = { chain: 1, address: addrOf(1), deps: [{ name: 'p5@1.9.0' }] };
+  index.uses.collections = [known];
+  await readUses(usesIo({ [addrOf(1)]: 100, [addrOf(2)]: 1 }, 3), index, state, [col(1), col(2)]);
+  assert.deepEqual(index.uses.collections, [known]);
+  assert.equal(state.usesAt, 1);
+  assert.deepEqual(state.usesUnread, [col(1)]);
+  await readUses(usesIo({ [addrOf(2)]: 1 }), index, state, [col(1), col(2)]);
+  assert.deepEqual(index.uses.collections.map((u) => u.address), [addrOf(1), addrOf(2)]);
+  assert.notEqual(index.uses.checkedAt, null);
+  assert.deepEqual(index.uses.unread, [col(1)]);
+  assert.deepEqual(state.usesUnread, []);
 });
 
-test('uses: a pass in which a collection could not be read does not stamp the time; the next clean pass does', async () => {
+test('uses: a pass in which a collection could not be read is stamped and names it; the next clean pass names none', async () => {
   const list = [col(1), col(2)], index = emptyUses(), state = {};
   await readUses(usesIo({ [addrOf(1)]: 1, [addrOf(2)]: 'error' }), index, state, list);
-  assert.equal(index.uses.checkedAt, null);
-  assert.equal(state.usesAt, 0);
-  await readUses(usesIo({ [addrOf(1)]: 1, [addrOf(2)]: 0 }), index, state, list);
   assert.notEqual(index.uses.checkedAt, null);
+  assert.deepEqual(index.uses.unread, [col(2)]);
+  assert.equal(state.usesAt, 0);
+  const { checkData } = await import('../tools/check-data.mjs');
+  assert.deepEqual(checkData('files', { ...JSON.parse(readFileSync(new URL('../tools/files-cases.json', import.meta.url), 'utf8')).index, uses: index.uses }), []);
+  await readUses(usesIo({ [addrOf(1)]: 1, [addrOf(2)]: 0 }), index, state, list);
+  assert.deepEqual(index.uses.unread, []);
+});
+
+test('uses: a collection that fails on two runs of one pass is listed once', async () => {
+  const index = emptyUses(), state = { usesUnread: [col(1)] };
+  await readUses(usesIo({ [addrOf(1)]: 'error' }), index, state, [col(1)]);
+  assert.deepEqual(index.uses.unread, [col(1)]);
+});
+
+test('uses: state left by the earlier counter of failed reads is read as none unread', async () => {
+  const index = emptyUses(), state = { usesAt: 0, usesFailed: 2 };
+  await readUses(usesIo({ [addrOf(1)]: 0 }), index, state, [col(1)]);
+  assert.notEqual(index.uses.checkedAt, null);
+  assert.deepEqual(index.uses.unread, []);
+  assert.equal('usesFailed' in state, false);
 });
 
 test('uses: a collection that is no longer listed is dropped', async () => {

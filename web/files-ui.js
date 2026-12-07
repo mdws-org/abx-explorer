@@ -79,13 +79,13 @@ function libraryRow(l) {
     const stored = !l.cids.length ? '<span class="dim">not stored</span>'
         : l.cids.length === 1 ? viewLink({ file: l.cids[0] }, short(l.cids[0]), `Link to this file: ${l.cids[0]}`)
         : `<a class="mono" href="${esc(F.linkFor({ q: l.name }))}" title="${l.cids.length} files hold these bytes">${l.cids.length} files</a>`;
-    const reg = l.points ? 'points at this file' : l.cids.length ? 'listed; does not point at ABX FS' : 'listed';
+    const reg = { here: l.cids.length > 1 ? 'points at one of these files' : 'points at this file', other: 'points at another file', none: 'no file set' }[F.pointerOf(model, l.name)];
     const n = l.collections.length;
     return `<tr>
         <td class="name"><span class="fname">${esc(l.name)}</span></td>
         <td>${stored}</td>
         <td><span class="hint">${reg}</span></td>
-        <td>${n ? `${n}: ${collectionList(l.collections)}` : '<span class="dim">none</span>'}</td></tr>`;
+        <td>${n ? `${n} collection${n === 1 ? '' : 's'}: ${collectionList(l.collections)}` : '<span class="dim">none</span>'}</td></tr>`;
 }
 
 function usedByLine(cid) {
@@ -176,6 +176,9 @@ const FOLDER_HEAD = '<tr><th scope="col">Folder</th><th scope="col">Chain</th><t
 
 function render() {
     if (!model) return;
+    // One view at a time: a file or folder view has no switches, and the Libraries view no search or unnamed switch.
+    if (ui.file || ui.folder) ui.unnamed = ui.libraries = false;
+    else if (ui.libraries) { ui.unnamed = false; ui.q = ''; }
     const head = $('#f-head'), body = $('#f-rows'), more = $('#f-more');
     const read = (index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '') + ` · ${F.usesNote(index.uses)}`;
     const shownItem = ui.file ? F.find(model, ui.file) : ui.folder ? F.folder(model, ui.folder) : null;
@@ -362,13 +365,15 @@ function wire() {
     // Listened for on the whole page: a collection's detail view links its libraries to their files here.
     document.addEventListener('click', (e) => {
         const a = e.target.closest('a[href^="?file="], a[href^="?folder="], a[href^="?q="], a#f-all');
-        if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        // Only this section's links and a detail view's, and only a plain click on a link that opens in place.
+        if (!a || !a.closest('#files, dialog') || a.target || e.defaultPrevented) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
         e.preventDefault();
-        for (const d of document.querySelectorAll('dialog[open]')) d.close();
-        ensure();
+        const dlg = a.closest('dialog');
+        if (dlg) dlg.close();
+        ensure().then(render); // the index may still be loading, or need another try
         clearTimeout(t); // a search still waiting to run must not replace the view being opened
-        // "Show all folders" also turns the unnamed-files switch off; a file or folder link leaves it alone.
-        const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false, libraries: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: ui.unnamed, libraries: false };
+        const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false, libraries: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: false, libraries: false };
         const same = F.sameView(next, ui);
         Object.assign(ui, next);
         $('#fq').value = next.q;
@@ -392,6 +397,7 @@ function wire() {
         shown = PAGE; render(); here(true);
     });
     $('#f-unnamed').addEventListener('click', (e) => {
+        clearTimeout(t);
         ui.libraries = false;
         ui.unnamed = !ui.unnamed;
         // The switch belongs to the list views: from one file or folder it goes back to the list, as a step in history.
@@ -464,6 +470,8 @@ async function load() {
         if (!index || index.version !== 1) throw new Error('unknown format');
         model = F.prepare(index, globalThis.abxLibraries);
         render();
+        // An address that named more than the view uses (a switch beside a file, say) is rewritten to match the view.
+        if (ui.q.trim() || ui.file || ui.folder || ui.unnamed || ui.libraries || /[?&](q|file|folder|unnamed|view)=/.test(location.search)) here();
         if (linked) $('#files').scrollIntoView();
     } catch (e) {
         $('#files-count').textContent = '';
@@ -472,11 +480,13 @@ async function load() {
 }
 
 // The index is loaded once, by whichever asks first: the section coming near the screen, a link, or a detail view.
+// A load that failed is forgotten, so the next one to ask tries again.
 let loading = null;
-const ensure = () => loading || (loading = load());
+const ensure = () => loading || (loading = load().then(() => { if (!model) loading = null; }));
 /* For the collection detail view (web/app.js): the libraries a collection names and their files here, or null
    when the index could not be loaded. */
 window.abxFilesLibs = (key) => ensure().then(() => (model ? { ...F.libsOf(model, key), linkFor: F.linkFor } : null));
+document.dispatchEvent(new Event('abx:files-ready')); // for a detail view opened before this module ran
 
 wire();
 const sec = $('#files');

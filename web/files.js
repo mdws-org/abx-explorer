@@ -401,7 +401,17 @@
     /** When the last pass over every collection's dependency list finished, as the header's note. */
     function usesNote(uses) {
         const t = uses && typeof uses.checkedAt === 'string' ? Date.parse(uses.checkedAt) : NaN;
-        return Number.isFinite(t) ? `dependencies read ${new Date(t).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'dependencies not read yet';
+        if (!Number.isFinite(t)) return 'dependencies not read yet';
+        const n = Array.isArray(uses.unread) ? uses.unread.length : 0;
+        return `dependencies read ${new Date(t).toISOString().slice(0, 16).replace('T', ' ')} UTC${n ? `, ${n} collection${n === 1 ? '' : 's'} unread` : ''}`;
+    }
+
+    /** What the registry says about a library's file: 'none' when it sets no file, 'here' when it sets one of the
+        files holding the library's bytes in this index, 'other' when it sets a file that is not one of them. */
+    function pointerOf(model, name) {
+        const reg = ((model.registry && model.registry.deps) || []).find((d) => d.name === name);
+        if (!reg || !reg.fileCid) return 'none';
+        return filesOf(model, name).includes(reg.fileCid) ? 'here' : 'other';
     }
 
     /** One file by its CID as a result row, named or not; null when the index does not have it. */
@@ -410,5 +420,5 @@
         return f ? row(f) : null;
     }
 
-    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, wantsLibraries, libraries, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, libsOf, mimeNames, folderByContents, CHAIN_NAMES };
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, wantsLibraries, libraries, pointerOf, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, libsOf, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
