@@ -175,3 +175,21 @@ test('used by: a registry that points the name at another file does not make thi
   assert.equal(got.loads, false);
   assert.deepEqual(plain(got.collections), c.collections);
 });
+
+test('links: a long search with a character pair at the limit is cut whole, in the address and read back', () => {
+  const q = 'a'.repeat(199) + '\u{1F50E}' + 'b';
+  const link = linkFor({ q, file: null, folder: null });
+  const back = parseLink(link.split('#')[0]).q;
+  assert.equal(back, 'a'.repeat(199) + '\u{1F50E}');
+  assert.equal(parseLink('?q=' + encodeURIComponent(q)).q, back);
+});
+
+/* View state beyond the links: tools/files-view-cases.json. */
+const viewCases = JSON.parse(readFileSync(new URL('./files-view-cases.json', import.meta.url), 'utf8'));
+const { wantsUnnamed, sameView, titleFor, usesNote } = root.abxFiles;
+for (const c of viewCases.unnamed) test(`view unnamed: ${c.name}`, () => assert.equal(wantsUnnamed(c.search), c.on));
+for (const c of viewCases.build) test(`view build: ${c.name}`, () => assert.equal(linkFor(c.view), c.link));
+for (const c of viewCases.spaces) test(`view spaces: ${c.name}`, () => assert.equal(parseLink(c.search).q, c.q));
+for (const c of viewCases.same) test(`view same: ${c.name}`, () => { assert.equal(sameView(c.a, c.b), c.same); assert.equal(sameView(c.b, c.a), c.same); });
+for (const c of viewCases.title) test(`view title: ${c.name}`, () => assert.equal(titleFor(c.view, c.label), c.title));
+for (const c of viewCases.usesNote) test(`view uses note: ${c.name}`, () => assert.equal(usesNote(c.uses), c.note));

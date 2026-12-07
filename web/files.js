@@ -303,6 +303,9 @@
     const CID = /^0x[0-9a-f]{64}$/;
     const MAX_Q = 200;
 
+    /** Search text at its length limit, counted in whole characters so a pair is never split. */
+    const cut = (q) => (q.length > MAX_Q ? Array.from(q).slice(0, MAX_Q).join('') : q);
+
     /** The view an address asks for. Anything that is not a CID, or cannot be decoded, is ignored. */
     function parseLink(search) {
         const view = { q: '', file: null, folder: null };
@@ -317,7 +320,7 @@
         const cid = (v) => { const c = String(v || '').toLowerCase(); return CID.test(c) ? c : null; };
         view.file = cid(got.file);
         if (!view.file) view.folder = cid(got.folder);
-        if (!view.file && !view.folder && got.q) view.q = got.q.slice(0, MAX_Q);
+        if (!view.file && !view.folder && got.q && got.q.trim()) view.q = cut(got.q);
         return view;
     }
 
@@ -326,8 +329,38 @@
         const v = view || {};
         if (v.file && CID.test(v.file)) return `?file=${v.file}#files`;
         if (v.folder && CID.test(v.folder)) return `?folder=${v.folder}#files`;
-        const q = String(v.q || '').trim().slice(0, MAX_Q);
-        return q ? `?q=${encodeURIComponent(q).replace(/%20/g, '+')}#files` : '#files';
+        const q = cut(String(v.q || '').trim());
+        const parts = [q ? `q=${encodeURIComponent(q).replace(/%20/g, '+')}` : '', v.unnamed ? 'unnamed=1' : ''].filter(Boolean);
+        return parts.length ? `?${parts.join('&')}#files` : '#files';
+    }
+
+    /** Whether an address asks for unnamed files to be shown (unnamed=1). */
+    function wantsUnnamed(search) {
+        return String(search || '').replace(/^\?/, '').split('&').includes('unnamed=1');
+    }
+
+    /** Whether two views show the same thing, so opening one from the other is no step in history. */
+    function sameView(a, b) {
+        const k = (v) => { const x = v || {}; return x.file ? `f${x.file}` : x.folder ? `d${x.folder}` : `q${String(x.q || '').trim()}|${x.unnamed ? 1 : 0}`; };
+        return k(a) === k(b);
+    }
+
+    /** The tab title for a view; null for the catalogue, which keeps the page's own. `label` is the name of the
+        file or folder shown, when it has one. */
+    const MAX_TITLE = 64;
+    function titleFor(view, label) {
+        const v = view || {};
+        const cid = v.file || v.folder;
+        let what = cid ? (label || `${cid.slice(0, 6)}…${cid.slice(-4)}`) : String(v.q || '').trim();
+        if (!what) return null;
+        if (Array.from(what).length > MAX_TITLE) what = `${Array.from(what).slice(0, MAX_TITLE - 1).join('')}…`;
+        return `${what} - Files - ABX Explorer`;
+    }
+
+    /** When the last pass over every collection's dependency list finished, as the header's note. */
+    function usesNote(uses) {
+        const t = uses && typeof uses.checkedAt === 'string' ? Date.parse(uses.checkedAt) : NaN;
+        return Number.isFinite(t) ? `dependencies read ${new Date(t).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'dependencies not read yet';
     }
 
     /** One file by its CID as a result row, named or not; null when the index does not have it. */
@@ -336,5 +369,5 @@
         return f ? row(f) : null;
     }
 
-    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, find, folder, folders, entries, drop, links, registryFor, usedBy, mimeNames, folderByContents, CHAIN_NAMES };
+    root.abxFiles = { prepare, search, unnamed, parseLink, linkFor, wantsUnnamed, sameView, titleFor, usesNote, find, folder, folders, entries, drop, links, registryFor, usedBy, mimeNames, folderByContents, CHAIN_NAMES };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

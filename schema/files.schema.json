@@ -120,6 +120,7 @@
             "properties": {
               "chain": { "type": "integer" },
               "address": { "$ref": "#/$defs/address" },
+              "truncated": { "description": "Set when the collection names more dependencies than are read; deps then holds the first ones only.", "const": true },
               "deps": {
                 "type": "array",
                 "minItems": 1,

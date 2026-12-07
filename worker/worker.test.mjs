@@ -208,3 +208,88 @@ test('uses: a collection whose contract no longer answers dependencyCount is rem
   await readUses(io, index, state, usesCases.collections);
   assert.deepEqual(index.uses.collections, []);
 });
+
+/* readUses beyond the case file: budget, failed passes, a list that changes, the dependency cap. */
+const regWord = (s) => '0x' + '0'.repeat(64) + Buffer.from(s).toString('hex').padEnd(64, '0');
+const addrOf = (n) => '0x' + n.toString(16).padStart(2, '0').repeat(20);
+// replies: address -> number of deps (each named dep<i>), 'error' or 'revert'.
+function usesIo(replies, left = 20) {
+  const io = {
+    calls: 0, left: () => left, now: () => 1796600000, isRevert: (e) => e === 'revert',
+    batch: async (chain, reqs) => {
+      io.calls++; left--;
+      return reqs.map((r) => {
+        const { to, data } = r.params[0], rep = replies[to];
+        if (rep === 'revert') return { error: 'revert' };
+        if (rep === 'error' || rep === undefined) return { error: 'timeout' };
+        if (data.length === 10) return { result: '0x' + rep.toString(16).padStart(64, '0') };
+        return { result: regWord(`dep${Number(BigInt('0x' + data.slice(10)))}`) };
+      });
+    },
+  };
+  return io;
+}
+const col = (n, chain = 1) => ({ chain, address: addrOf(n) });
+const emptyUses = () => ({ uses: { checkedAt: null, collections: [] } });
+
+test('uses: when the budget covers only some collections, those are applied and the cursor stops before the rest', async () => {
+  const list = [col(1), col(2), col(3)], index = emptyUses(), state = {};
+  await readUses(usesIo({ [addrOf(1)]: 30, [addrOf(2)]: 0, [addrOf(3)]: 30 }, 3), index, state, list);
+  assert.deepEqual(index.uses.collections.map((u) => [u.address, u.deps.length]), [[addrOf(1), 30]]);
+  assert.equal(state.usesAt, 2);
+  assert.equal(state.usesKey, `1:${addrOf(2)}`);
+  assert.equal(index.uses.checkedAt, null);
+  await readUses(usesIo({ [addrOf(3)]: 30 }), index, state, list);
+  assert.deepEqual(index.uses.collections.map((u) => u.address), [addrOf(1), addrOf(3)]);
+  assert.equal(state.usesAt, 0);
+  assert.notEqual(index.uses.checkedAt, null);
+});
+
+test('uses: a first collection that needs more than the budget moves nothing', async () => {
+  const index = emptyUses(), state = {};
+  await readUses(usesIo({ [addrOf(1)]: 100 }, 3), index, state, [col(1), col(2)]);
+  assert.deepEqual(index.uses.collections, []);
+  assert.equal(state.usesAt || 0, 0);
+});
+
+test('uses: a pass in which a collection could not be read does not stamp the time; the next clean pass does', async () => {
+  const list = [col(1), col(2)], index = emptyUses(), state = {};
+  await readUses(usesIo({ [addrOf(1)]: 1, [addrOf(2)]: 'error' }), index, state, list);
+  assert.equal(index.uses.checkedAt, null);
+  assert.equal(state.usesAt, 0);
+  await readUses(usesIo({ [addrOf(1)]: 1, [addrOf(2)]: 0 }), index, state, list);
+  assert.notEqual(index.uses.checkedAt, null);
+});
+
+test('uses: a collection that is no longer listed is dropped', async () => {
+  const index = { uses: { checkedAt: null, collections: [{ chain: 1, address: addrOf(9), deps: [{ name: 'p5@1.9.0' }] }] } };
+  await readUses(usesIo({ [addrOf(1)]: 0 }), index, {}, [col(1)]);
+  assert.deepEqual(index.uses.collections, []);
+});
+
+test('uses: a collection listed before the cursor between runs does not make the next run repeat or skip one', async () => {
+  const io = usesIo({ [addrOf(1)]: 0, [addrOf(2)]: 0, [addrOf(5)]: 1, [addrOf(6)]: 1, [addrOf(7)]: 1 });
+  const seen = [];
+  const batch = io.batch;
+  io.batch = async (chain, reqs) => { for (const r of reqs) if (r.params[0].data.length === 10) seen.push(r.params[0].to); return batch(chain, reqs); };
+  const index = emptyUses();
+  // The last run read up to collection 5 of [5, 6, 7]; collections 1 and 2 are listed since.
+  await readUses(io, index, { usesAt: 1, usesKey: `1:${addrOf(5)}` }, [col(1), col(2), col(5), col(6), col(7)]);
+  assert.deepEqual(seen, [addrOf(6), addrOf(7)]);
+  // The last run read up to collection 6 of [5, 6, 7]; collection 5 is gone since.
+  seen.length = 0;
+  await readUses(io, index, { usesAt: 2, usesKey: `1:${addrOf(6)}` }, [col(6), col(7)]);
+  assert.deepEqual(seen, [addrOf(7)]);
+});
+
+test('uses: more dependencies than are read is marked on the collection', async () => {
+  const index = emptyUses();
+  await readUses(usesIo({ [addrOf(1)]: 300 }, 40), index, {}, [col(1)]);
+  assert.equal(index.uses.collections[0].deps.length, 256);
+  assert.equal(index.uses.collections[0].truncated, true);
+  const { checkData } = await import('../tools/check-data.mjs');
+  assert.deepEqual(checkData('files', { ...JSON.parse(readFileSync(new URL('../tools/files-cases.json', import.meta.url), 'utf8')).index, uses: index.uses }), []);
+  const small = emptyUses();
+  await readUses(usesIo({ [addrOf(1)]: 2 }), small, {}, [col(1)]);
+  assert.equal('truncated' in small.uses.collections[0], false);
+});
