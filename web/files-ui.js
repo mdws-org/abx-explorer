@@ -29,14 +29,15 @@ const PAGE = 25, MAX_DROP_BYTES = 64_000_000, MAX_DROP_FILES = 2000, MAX_LIVE = 
 
 let model = null, index = null, shown = PAGE, open = new Set(), plannerReady = null;
 // What the address asks for (?file=, ?folder= or ?q=); the page keeps the address in step as the view changes.
-const ui = { ...F.parseLink(location.search), unnamed: F.wantsUnnamed(location.search) };
+const ui = { ...F.parseLink(location.search), unnamed: F.wantsUnnamed(location.search), libraries: F.wantsLibraries(location.search) };
+if (ui.libraries && !ui.file && !ui.folder) ui.q = ''; // the Libraries view has no search of its own
 const PAGE_TITLE = document.title;
-const linked = !!(ui.q || ui.file || ui.folder || ui.unnamed) || location.hash === '#files';
+const linked = !!(ui.q || ui.file || ui.folder || ui.unnamed || ui.libraries) || location.hash === '#files';
 // The catalogue's address is spelled with the path: a bare "#files" would keep the query of the view being left.
 const CATALOGUE = `${location.pathname}#files`;
 // Browsers limit how often the address may be rewritten; the view is right either way, so a refusal is ignored.
 const here = (push) => {
-    try { history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder || ui.unnamed) ? F.linkFor(ui) : CATALOGUE); } catch (e) { /* address left as it was */ }
+    try { history[push ? 'pushState' : 'replaceState'](null, '', (ui.q.trim() || ui.file || ui.folder || ui.unnamed || ui.libraries) ? F.linkFor(ui) : CATALOGUE); } catch (e) { /* address left as it was */ }
 };
 const viewLink = (view, text, title) => `<a class="mono" href="${esc(F.linkFor(view))}" title="${esc(title)}">${esc(text)}</a>`;
 
@@ -61,17 +62,37 @@ function collectionLabel(key, fallback) {
 /* The collections that name the library a file is (F.usedBy), each a link to its detail view. The line adds
    that the registry points the name at this file when it does. */
 const MAX_USED = 6;
-function usedByLine(cid) {
-    const u = F.usedBy(model, { cid });
-    if (!u.dep || !u.collections.length) return '';
+/* Collections by key, each its name as a link to its detail view (its short address when the list has no name). */
+function collectionList(keys) {
     const all = typeof state === 'object' && state && Array.isArray(state.all) ? state.all : [];
     const one = (key) => {
         const c = all.find((x) => `${x.chainId}:${x.address}` === key);
         const text = c && c.name ? c.name : short(key.split(':')[1]);
         return collectionLink(key, text) || esc(text);
     };
-    const n = u.collections.length, more = n - MAX_USED;
-    const list = u.collections.slice(0, MAX_USED).map(one).join(', ') + (more > 0 ? ` and ${more} more` : '');
+    const more = keys.length - MAX_USED;
+    return keys.slice(0, MAX_USED).map(one).join(', ') + (more > 0 ? ` and ${more} more` : '');
+}
+
+/* One registry library in the Libraries view. */
+function libraryRow(l) {
+    const stored = !l.cids.length ? '<span class="dim">not stored</span>'
+        : l.cids.length === 1 ? viewLink({ file: l.cids[0] }, short(l.cids[0]), `Link to this file: ${l.cids[0]}`)
+        : `<a class="mono" href="${esc(F.linkFor({ q: l.name }))}" title="${l.cids.length} files hold these bytes">${l.cids.length} files</a>`;
+    const reg = l.points ? 'points at this file' : l.cids.length ? 'listed; does not point at ABX FS' : 'listed';
+    const n = l.collections.length;
+    return `<tr>
+        <td class="name"><span class="fname">${esc(l.name)}</span></td>
+        <td>${stored}</td>
+        <td><span class="hint">${reg}</span></td>
+        <td>${n ? `${n}: ${collectionList(l.collections)}` : '<span class="dim">none</span>'}</td></tr>`;
+}
+
+function usedByLine(cid) {
+    const u = F.usedBy(model, { cid });
+    if (!u.dep || !u.collections.length) return '';
+    const n = u.collections.length;
+    const list = collectionList(u.collections);
     const lead = `${n} collection${n === 1 ? ' names' : 's name'} it as a dependency${u.loads ? ', and the registry points that name at this file' : ''}`;
     return `<br><span class="hint">${lead}: ${list}.</span>`;
 }
@@ -150,6 +171,7 @@ function entriesList(cid, chain, root, prefix, depth) {
 }
 
 const FILE_HEAD = '<tr><th scope="col">File</th><th scope="col">Chain</th><th scope="col" class="r">Size</th><th scope="col" class="r">Created</th><th scope="col">Open</th></tr>';
+const LIBRARY_HEAD = '<tr><th scope="col">Library</th><th scope="col">On ABX FS</th><th scope="col">Registry</th><th scope="col">Named by collections</th></tr>';
 const FOLDER_HEAD = '<tr><th scope="col">Folder</th><th scope="col">Chain</th><th scope="col" class="r">Files</th><th scope="col" class="r">Created</th></tr>';
 
 function render() {
@@ -161,6 +183,9 @@ function render() {
     const chip = $('#f-unnamed');
     chip.classList.toggle('on', ui.unnamed);
     chip.setAttribute('aria-pressed', String(ui.unnamed));
+    const lchip = $('#f-libraries');
+    lchip.classList.toggle('on', !!ui.libraries && !ui.file && !ui.folder);
+    lchip.setAttribute('aria-pressed', String(!!ui.libraries && !ui.file && !ui.folder));
     const all = `<a href="${esc(CATALOGUE)}" id="f-all">Show all folders</a>`;
     if (ui.file) {
         const r = F.find(model, ui.file);
@@ -175,6 +200,12 @@ function render() {
         body.innerHTML = f ? folderRows(f) : `<tr><td colspan="4" class="hint">No folder <span class="mono">${esc(ui.folder)}</span> is in the index. It may be on a chain this page does not read, or stored since the index was last read.</td></tr>`;
         more.hidden = true;
         $('#files-count').innerHTML = `${f ? 'One folder' : 'Not found'} · ${all}${esc(read)}`;
+    } else if (ui.libraries) {
+        const l = F.libraries(model);
+        head.innerHTML = LIBRARY_HEAD;
+        body.innerHTML = l.rows.map(libraryRow).join('') || '<tr><td colspan="4" class="hint">The dependency registry has not been read yet.</td></tr>';
+        more.hidden = true;
+        $('#files-count').innerHTML = `${l.libraries} registry ${l.libraries === 1 ? 'library' : 'libraries'}, ${l.stored} on ABX FS · ${all}${esc(read)}`;
     } else if (ui.q.trim() || ui.unnamed) {
         const rows = ui.q.trim() ? F.search(model, ui.q, { showUnnamed: ui.unnamed }) : F.unnamed(model);
         head.innerHTML = FILE_HEAD;
@@ -326,7 +357,7 @@ async function fromFiles(list, label, isFolder = false) {
 function wire() {
     let t = 0;
     $('#fq').value = ui.q;
-    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; shown = PAGE; render(); here(); }, 120); });
+    $('#fq').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { ui.q = e.target.value; ui.file = ui.folder = null; ui.libraries = false; shown = PAGE; render(); here(); }, 120); });
     // Links to one file or folder, and the way back, change the view in place instead of loading the page again.
     // Listened for on the whole page: a collection's detail view links its libraries to their files here.
     document.addEventListener('click', (e) => {
@@ -337,7 +368,7 @@ function wire() {
         ensure();
         clearTimeout(t); // a search still waiting to run must not replace the view being opened
         // "Show all folders" also turns the unnamed-files switch off; a file or folder link leaves it alone.
-        const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: ui.unnamed };
+        const next = a.id === 'f-all' ? { ...F.parseLink(''), unnamed: false, libraries: false } : { ...F.parseLink(a.getAttribute('href').split('#')[0]), unnamed: ui.unnamed, libraries: false };
         const same = F.sameView(next, ui);
         Object.assign(ui, next);
         $('#fq').value = next.q;
@@ -348,11 +379,20 @@ function wire() {
     document.addEventListener('abx:collections', () => { if (model) render(); });
     window.addEventListener('popstate', () => {
         clearTimeout(t);
-        Object.assign(ui, F.parseLink(location.search), { unnamed: F.wantsUnnamed(location.search) });
+        Object.assign(ui, F.parseLink(location.search), { unnamed: F.wantsUnnamed(location.search), libraries: F.wantsLibraries(location.search) });
+        if (ui.libraries && !ui.file && !ui.folder) ui.q = '';
         $('#fq').value = ui.q;
         shown = PAGE; render();
     });
+    // The Libraries view is a view of its own: turning it on or off is a step in history.
+    $('#f-libraries').addEventListener('click', () => {
+        clearTimeout(t);
+        ui.libraries = !(ui.libraries && !ui.file && !ui.folder);
+        ui.file = ui.folder = null; ui.q = ''; $('#fq').value = '';
+        shown = PAGE; render(); here(true);
+    });
     $('#f-unnamed').addEventListener('click', (e) => {
+        ui.libraries = false;
         ui.unnamed = !ui.unnamed;
         // The switch belongs to the list views: from one file or folder it goes back to the list, as a step in history.
         const leaving = !!(ui.file || ui.folder);

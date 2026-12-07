@@ -204,3 +204,26 @@ for (const c of libCases.cases) {
     assert.deepEqual(plain(root.abxFiles.libsOf(prepare(idx, cases.libraries), c.key)), { read: c.read, truncated: c.truncated, libs: c.libs });
   });
 }
+
+/* The Libraries view: tools/files-libraries-cases.json. */
+const lvCases = JSON.parse(readFileSync(new URL('./files-libraries-cases.json', import.meta.url), 'utf8'));
+test('libraries view: every registry library, most collections first', () => {
+  const got = plain(root.abxFiles.libraries(prepare({ ...cases.index, uses: usedCases.uses }, cases.libraries)));
+  assert.deepEqual(got.rows, lvCases.rows);
+  assert.deepEqual({ libraries: got.libraries, stored: got.stored }, lvCases.counts);
+});
+test('libraries view: without the dependency data, by name with no collections', () => {
+  const got = plain(root.abxFiles.libraries(prepare(cases.index, cases.libraries)));
+  assert.deepEqual(got.rows.map((r) => r.name), lvCases.noUses.names);
+  assert.ok(got.rows.every((r) => r.collections.length === 0));
+});
+for (const c of lvCases.wants) test(`libraries view wants: ${c.name}`, () => assert.equal(root.abxFiles.wantsLibraries(c.search), c.on));
+for (const c of lvCases.build) test(`libraries view build: ${c.name}`, () => assert.equal(linkFor(c.view), c.link));
+for (const c of lvCases.same) test(`libraries view same: ${c.name}`, () => { assert.equal(sameView(c.a, c.b), c.same); assert.equal(sameView(c.b, c.a), c.same); });
+for (const c of lvCases.title) test(`libraries view title: ${c.name}`, () => assert.equal(titleFor(c.view, c.label), c.title));
+
+test('libraries view: a registry entry pointing at a file that is not this library here does not count as pointing', () => {
+  const registry = { ...cases.index.registry, deps: cases.index.registry.deps.map((d) => (d.name === 'p5@1.0.0' ? { ...d, fileCid: '0x' + '77'.repeat(32) } : d)) };
+  const got = root.abxFiles.libraries(prepare({ ...cases.index, registry }, cases.libraries));
+  assert.equal(got.rows.find((r) => r.name === 'p5@1.0.0').points, false);
+});
