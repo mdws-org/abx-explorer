@@ -154,6 +154,8 @@ h2 {
     text-decoration: none;
 }
 @media (hover: hover) { a.sec-aside:hover { color: var(--accent); } }
+/* A second line of the same small print, under a section's heading rule. */
+.sec-sub { margin: 6px 0 0; text-align: right; }
 .sec-aside .clear {
     font: inherit;
     letter-spacing: inherit;

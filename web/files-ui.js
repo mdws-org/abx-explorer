@@ -180,7 +180,8 @@ function render() {
     if (ui.file || ui.folder) ui.unnamed = ui.libraries = false;
     else if (ui.libraries) { ui.unnamed = false; ui.q = ''; }
     const head = $('#f-head'), body = $('#f-rows'), more = $('#f-more');
-    const read = (index.generatedAt ? ` · index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '') + ` · ${F.usesNote(index.uses)}`;
+    // When the data was read goes on its own line under the heading, so the count beside the heading stays on one line.
+    $('#files-read').textContent = (index.generatedAt ? `index read ${new Date(index.generatedAt).toISOString().slice(0, 16).replace('T', ' ')} UTC · ` : '') + F.usesNote(index.uses);
     const shownItem = ui.file ? F.find(model, ui.file) : ui.folder ? F.folder(model, ui.folder) : null;
     document.title = F.titleFor(ui, !shownItem ? '' : ui.file ? (shownItem.unnamed ? '' : shownItem.name) : (shownItem.project || '')) || PAGE_TITLE;
     const chip = $('#f-unnamed');
@@ -195,33 +196,33 @@ function render() {
         head.innerHTML = FILE_HEAD;
         body.innerHTML = r ? fileRow(r) : `<tr><td colspan="5" class="hint">No file <span class="mono">${esc(ui.file)}</span> is in the index. It may be on a chain this page does not read, or stored since the index was last read.</td></tr>`;
         more.hidden = true;
-        $('#files-count').innerHTML = `${r ? 'One file' : 'Not found'} · ${all}${esc(read)}`;
+        $('#files-count').innerHTML = `${r ? 'One file' : 'Not found'} · ${all}`;
     } else if (ui.folder) {
         const f = F.folder(model, ui.folder);
         if (f) open.add(f.cid);
         head.innerHTML = FOLDER_HEAD;
         body.innerHTML = f ? folderRows(f) : `<tr><td colspan="4" class="hint">No folder <span class="mono">${esc(ui.folder)}</span> is in the index. It may be on a chain this page does not read, or stored since the index was last read.</td></tr>`;
         more.hidden = true;
-        $('#files-count').innerHTML = `${f ? 'One folder' : 'Not found'} · ${all}${esc(read)}`;
+        $('#files-count').innerHTML = `${f ? 'One folder' : 'Not found'} · ${all}`;
     } else if (ui.libraries) {
         const l = F.libraries(model);
         head.innerHTML = LIBRARY_HEAD;
         body.innerHTML = l.rows.map(libraryRow).join('') || '<tr><td colspan="4" class="hint">The dependency registry has not been read yet.</td></tr>';
         more.hidden = true;
-        $('#files-count').innerHTML = `${l.libraries} registry ${l.libraries === 1 ? 'library' : 'libraries'}, ${l.stored} on ABX FS · ${all}${esc(read)}`;
+        $('#files-count').innerHTML = `${l.libraries} registry ${l.libraries === 1 ? 'library' : 'libraries'}, ${l.stored} on ABX FS · ${all}`;
     } else if (ui.q.trim() || ui.unnamed) {
         const rows = ui.q.trim() ? F.search(model, ui.q, { showUnnamed: ui.unnamed }) : F.unnamed(model);
         head.innerHTML = FILE_HEAD;
         body.innerHTML = rows.slice(0, shown).map(fileRow).join('') || `<tr><td colspan="5" class="hint">No file matches “${esc(ui.q.trim())}”${ui.unnamed ? '' : ' among named files. Unnamed files are hidden; show them to search those too'}.</td></tr>`;
         more.hidden = rows.length <= shown;
-        $('#files-count').textContent = `${rows.length} ${ui.q.trim() ? 'matching' : 'unnamed'} ${rows.length === 1 ? 'file' : 'files'}${read}`;
+        $('#files-count').textContent = `${rows.length} ${ui.q.trim() ? 'matching' : 'unnamed'} ${rows.length === 1 ? 'file' : 'files'}`;
     } else {
         const all = F.folders(model);
         head.innerHTML = FOLDER_HEAD;
         body.innerHTML = all.slice(0, shown).map(folderRows).join('');
         more.hidden = all.length <= shown;
         const unnamed = [...model.files.values()].filter((f) => !f.paths.length && !f.lib).length;
-        $('#files-count').textContent = `${all.length} folders, ${model.files.size} files (${unnamed} unnamed)${read}`;
+        $('#files-count').textContent = `${all.length} folders, ${model.files.size} files (${unnamed} unnamed)`;
     }
 }
 
@@ -463,6 +464,7 @@ function wire() {
 
 async function load() {
     $('#files-count').textContent = 'Loading…';
+    $('#files-read').textContent = '';
     try {
         const r = await fetch('files.json', { cache: 'no-cache' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
