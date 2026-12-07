@@ -1,0 +1,32 @@
+{
+  "_comment": "Cases added after the third review. `pointer`: what the registry says about a library's file, for the Libraries view (web/files.js pointerOf): 'none' when the registry sets no file, 'here' when it sets one of the files holding the library's bytes in this index, 'other' when it sets a file that is not one of them. The index is the `index` of tools/files-cases.json, whose registry lists p5@1.0.0 and p5@1.9.0 with no file and three@0.160.0 with its file here; `registryPoints` overrides one entry. `age`: more cases for ageProblems in tools/check-data.mjs, same shape as tools/check-age-cases.json, with `maxUsesUnread` (how many collections the last pass may have left unread). `usesNote`: the header note with unread collections. Written before the code.",
+  "pointer": [
+    { "name": "the registry sets no file", "lib": "p5@1.9.0", "state": "none" },
+    { "name": "a library with no file here and none set", "lib": "p5@1.0.0", "state": "none" },
+    { "name": "the registry sets a file holding the bytes here", "lib": "three@0.160.0", "state": "here" },
+    { "name": "the registry sets a file that is not one of them", "lib": "p5@1.9.0", "registryPoints": "0x7777777777777777777777777777777777777777777777777777777777777777", "state": "other" },
+    { "name": "a library stored nowhere here, but the registry sets a file", "lib": "p5@1.0.0", "registryPoints": "0x7777777777777777777777777777777777777777777777777777777777777777", "state": "other" },
+    { "name": "one of two copies is the one set", "lib": "p5@1.9.0", "registryPoints": "0xf99f5b11e2e5b73a54579cc5d884f0b25b6981fd632c48d4e9187a82faa2955a", "state": "here" },
+    { "name": "a name the registry does not list", "lib": "ethers@6.17.0", "state": "none" }
+  ],
+  "now": "2026-12-10T12:00:00Z",
+  "age": [
+    { "name": "generatedAt in the future is not fresh", "value": { "generatedAt": "2027-01-01T00:00:00Z" }, "limits": { "maxAge": 6 }, "problems": 1, "says": "generatedAt" },
+    { "name": "generatedAt a minute ahead is clock difference, not a fault", "value": { "generatedAt": "2026-12-10T12:01:00Z" }, "limits": { "maxAge": 6 }, "problems": 0 },
+    { "name": "uses a minute ahead is clock difference, not a fault", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2026-12-10T12:01:00Z", "collections": [] } }, "limits": { "maxUsesAge": 48 }, "problems": 0 },
+    { "name": "uses ten minutes ahead is a fault", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2026-12-10T12:10:00Z", "collections": [] } }, "limits": { "maxUsesAge": 48 }, "problems": 1, "says": "uses" },
+    { "name": "an age limit asked for and no generatedAt at all", "value": {}, "limits": { "maxAge": 6 }, "problems": 1, "says": "generatedAt" },
+    { "name": "generatedAt that is not a date", "value": { "generatedAt": "soon" }, "limits": { "maxAge": 6 }, "problems": 1, "says": "generatedAt" },
+    { "name": "unread collections within the limit", "value": { "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }] } }, "limits": { "maxUsesUnread": 1 }, "problems": 0 },
+    { "name": "more unread collections than the limit", "value": { "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }, { "chain": 1, "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2" }] } }, "limits": { "maxUsesUnread": 1 }, "problems": 1, "says": "unread" },
+    { "name": "a limit of none unread and none unread", "value": { "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [], "unread": [] } }, "limits": { "maxUsesUnread": 0 }, "problems": 0 },
+    { "name": "a limit of none unread and one unread", "value": { "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }] } }, "limits": { "maxUsesUnread": 0 }, "problems": 1, "says": "unread" },
+    { "name": "no unread list is none unread", "value": { "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [] } }, "limits": { "maxUsesUnread": 0 }, "problems": 0 },
+    { "name": "unread not asked about", "value": { "generatedAt": "2026-12-10T11:00:00Z", "uses": { "checkedAt": "2026-12-10T11:00:00Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }] } }, "limits": { "maxAge": 6, "maxUsesAge": 48 }, "problems": 0 }
+  ],
+  "usesNote": [
+    { "name": "one collection unread", "uses": { "checkedAt": "2026-12-07T09:07:41.000Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }] }, "note": "dependencies read 2026-12-07 09:07 UTC, 1 collection unread" },
+    { "name": "three unread", "uses": { "checkedAt": "2026-12-07T09:07:41.000Z", "collections": [], "unread": [{ "chain": 1, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }, { "chain": 1, "address": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2" }, { "chain": 8453, "address": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" }] }, "note": "dependencies read 2026-12-07 09:07 UTC, 3 collections unread" },
+    { "name": "an empty unread list adds nothing", "uses": { "checkedAt": "2026-12-07T09:07:41.000Z", "collections": [], "unread": [] }, "note": "dependencies read 2026-12-07 09:07 UTC" }
+  ]
+}

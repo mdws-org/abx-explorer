@@ -54,3 +54,13 @@ for (const c of ageCases.cases) {
     if (c.says) for (const g of got) assert.ok(g.includes(c.says), g);
   });
 }
+
+/* Age and unread limits added after the third review: tools/files-r3-cases.json. */
+const r3 = JSON.parse(readFileSync(new URL('./files-r3-cases.json', import.meta.url), 'utf8'));
+for (const c of r3.age) {
+  test(`age: ${c.name}`, () => {
+    const got = ageProblems(c.value, c.limits, Date.parse(r3.now));
+    assert.equal(got.length, c.problems, got.join('; '));
+    if (c.says) for (const g of got) assert.ok(g.includes(c.says), g);
+  });
+}

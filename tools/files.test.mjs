@@ -227,3 +227,13 @@ test('libraries view: a registry entry pointing at a file that is not this libra
   const got = root.abxFiles.libraries(prepare({ ...cases.index, registry }, cases.libraries));
   assert.equal(got.rows.find((r) => r.name === 'p5@1.0.0').points, false);
 });
+
+/* Cases added after the third review: tools/files-r3-cases.json. */
+const r3 = JSON.parse(readFileSync(new URL('./files-r3-cases.json', import.meta.url), 'utf8'));
+for (const c of r3.pointer) {
+  test(`registry pointer: ${c.name}`, () => {
+    const registry = c.registryPoints ? { ...cases.index.registry, deps: cases.index.registry.deps.map((d) => (d.name === c.lib ? { ...d, fileCid: c.registryPoints } : d)) } : cases.index.registry;
+    assert.equal(root.abxFiles.pointerOf(prepare({ ...cases.index, registry }, cases.libraries), c.lib), c.state);
+  });
+}
+for (const c of r3.usesNote) test(`view uses note: ${c.name}`, () => assert.equal(usesNote(c.uses), c.note));

@@ -148,24 +148,33 @@ async function readInput(src) {
   return JSON.parse(readFileSync(src, 'utf8'));
 }
 
-/** Age limits, in hours. maxAge: generatedAt must be that recent (files.json moves it only when the index is
+/** Limits on freshness. maxUsesUnread: at most that many collections left unread by the last pass.
+    Age limits, in hours. maxAge: generatedAt must be set, not in the future and that recent (files.json moves it only when the index is
     current). maxUsesAge: uses.checkedAt, the last finished pass over every collection's dependency list, must
     exist and be that recent and not in the future. Returns the problems found. */
-export function ageProblems(value, { maxAge, maxUsesAge } = {}, now = Date.now()) {
+export function ageProblems(value, { maxAge, maxUsesAge, maxUsesUnread } = {}, now = Date.now()) {
   const errs = [];
-  if (maxAge && value && typeof value.generatedAt === 'string') {
-    const hours = (now - Date.parse(value.generatedAt)) / 3_600_000;
-    if (!(hours <= maxAge)) errs.push(`generatedAt ${value.generatedAt} is ${hours.toFixed(1)} hours old, over ${maxAge}`);
+  // A time up to AHEAD_OK hours ahead of this clock is a difference between two clocks, not a fault.
+  const hoursOld = (at) => (typeof at === 'string' ? (now - Date.parse(at)) / 3_600_000 : NaN);
+  if (maxAge) {
+    const at = value ? value.generatedAt : undefined, hours = hoursOld(at);
+    if (typeof at !== 'string') errs.push('generatedAt is not set');
+    else if (!(hours >= -AHEAD_OK)) errs.push(`generatedAt ${at} is not a past time`);
+    else if (!(hours <= maxAge)) errs.push(`generatedAt ${at} is ${hours.toFixed(1)} hours old, over ${maxAge}`);
   }
   if (maxUsesAge) {
-    const at = value && value.uses ? value.uses.checkedAt : undefined;
-    const hours = typeof at === 'string' ? (now - Date.parse(at)) / 3_600_000 : NaN;
+    const at = value && value.uses ? value.uses.checkedAt : undefined, hours = hoursOld(at);
     if (typeof at !== 'string') errs.push('uses: no pass over the collections has finished (uses.checkedAt is not set)');
-    else if (!(hours >= 0)) errs.push(`uses.checkedAt ${at} is not a past time`);
+    else if (!(hours >= -AHEAD_OK)) errs.push(`uses.checkedAt ${at} is not a past time`);
     else if (!(hours <= maxUsesAge)) errs.push(`uses.checkedAt ${at} is ${hours.toFixed(1)} hours old, over ${maxUsesAge}`);
+  }
+  if (Number.isInteger(maxUsesUnread)) {
+    const unread = value && value.uses && Array.isArray(value.uses.unread) ? value.uses.unread.length : 0;
+    if (unread > maxUsesUnread) errs.push(`uses: ${unread} collection(s) unread in the last pass, over ${maxUsesUnread}`);
   }
   return errs;
 }
+const AHEAD_OK = 5 / 60;
 
 /** Take `--name N` out of argv: [the number or null, argv without the pair, whether the flag was given]. */
 function takeHours(argv, name) {
@@ -175,9 +184,12 @@ function takeHours(argv, name) {
 
 async function main(argv) {
   const [maxAge, rest, askedAge] = takeHours(argv, '--max-age-hours');
-  const [maxUsesAge, [kind, ...inputs], askedUses] = takeHours(rest, '--max-uses-age-hours');
-  if (!kind || !inputs.length || (askedAge && !(maxAge > 0)) || (askedUses && !(maxUsesAge > 0))) {
-    console.error('usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ... [--max-age-hours N] [--max-uses-age-hours N]');
+  const [maxUsesAge, rest2, askedUses] = takeHours(rest, '--max-uses-age-hours');
+  const [maxUsesUnread, [kind, ...inputs], askedUnread] = takeHours(rest2, '--max-uses-unread');
+  const hours = (n) => n > 0 && Number.isFinite(n);
+  if (!kind || !inputs.length || (askedAge && !hours(maxAge)) || (askedUses && !hours(maxUsesAge))
+      || (askedUnread && !(Number.isInteger(maxUsesUnread) && maxUsesUnread >= 0))) {
+    console.error('usage: node tools/check-data.mjs contracts|owners|files <file or https URL> ... [--max-age-hours N] [--max-uses-age-hours N] [--max-uses-unread N]');
     return 2;
   }
   let failed = 0;
@@ -186,7 +198,7 @@ async function main(argv) {
     try {
       const value = await readInput(src);
       errs = checkData(kind, value);
-      errs.push(...ageProblems(value, { maxAge, maxUsesAge }));
+      errs.push(...ageProblems(value, { maxAge, maxUsesAge, maxUsesUnread: askedUnread ? maxUsesUnread : undefined }));
     } catch (e) {
       if (e instanceof SchemaError) { console.error(`schema error: ${e.message}`); return 2; }
       errs = [`could not read: ${e.message}`];

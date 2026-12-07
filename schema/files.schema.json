@@ -112,6 +112,11 @@
       "required": ["checkedAt", "collections"],
       "properties": {
         "checkedAt": { "anyOf": [{ "$ref": "#/$defs/time" }, { "type": "null" }] },
+        "unread": {
+          "description": "Collections the last finished pass could not read; what was known about each is kept.",
+          "type": "array",
+          "items": { "type": "object", "required": ["chain", "address"], "properties": { "chain": { "type": "integer" }, "address": { "$ref": "#/$defs/address" } } }
+        },
         "collections": {
           "type": "array",
           "items": {
