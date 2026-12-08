@@ -13,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SRC, OUT = HERE / "web", HERE / "site"
-FILES = ["index.html", "mint.html", "favicon.svg", "app.js", "depends.js", "mints.js", "mint.js", "style.css", "theme.js", "publicsans.woff2", "card.png",
+FILES = ["index.html", "mint.html", "favicon.svg", "app.js", "depends.js", "mints.js", "mint.js", "style.css", "theme.js", "publicsans.woff2", "card-2.png",
          "files.js", "files-ui.js", "libraries.js", "vendor/keccak.js", "vendor/abxfs/abxfs.js", "vendor/abxfs/abxfs_bg.wasm",
          "contracts.json", "news.json", "ours.json"]
 GENERATED = {"contracts.json", "ours.json"}
