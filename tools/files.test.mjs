@@ -237,3 +237,32 @@ for (const c of r3.pointer) {
   });
 }
 for (const c of r3.usesNote) test(`view uses note: ${c.name}`, () => assert.equal(usesNote(c.uses), c.note));
+
+/* Library files named by the registry's own pointer: tools/files-registry-cases.json. */
+const regCases = JSON.parse(readFileSync(new URL('./files-registry-cases.json', import.meta.url), 'utf8'));
+const pointed = (points) => ({ ...cases.index.registry, deps: cases.index.registry.deps.map((d) => (d.name in points ? { ...d, fileCid: points[d.name] } : d)) });
+for (const c of regCases.cases) {
+  test(`registry names: ${c.name}`, () => {
+    const m = prepare({ ...cases.index, registry: pointed(c.points) }, cases.libraries);
+    const f = m.files.get(c.file);
+    assert.equal(f.lib ? f.lib.dep : null, c.dep);
+    assert.equal(!!(f.lib && f.lib.byRegistry), c.byRegistry);
+    assert.equal(root.abxFiles.pointerOf(m, c.lib), c.pointer);
+    assert.equal(plain(root.abxFiles.search(m, c.file)).find((r) => r.cid === c.file)?.label ?? null, c.label);
+  });
+}
+for (const c of regCases.usedBy) {
+  test(`registry names, used by: ${c.name}`, () => {
+    const uses = c.uses ? { checkedAt: usedCases.uses.checkedAt, collections: c.uses } : usedCases.uses;
+    const got = plain(root.abxFiles.usedBy(prepare({ ...cases.index, registry: pointed(c.points), uses }, cases.libraries), { cid: c.file }));
+    assert.equal(got.dep, c.dep);
+    assert.equal(got.loads, c.loads);
+    assert.deepEqual(got.collections, c.collections);
+  });
+}
+
+test('registry names: a scoped package name keeps its leading @ and splits at the last', () => {
+  const registry = { ...cases.index.registry, deps: [...cases.index.registry.deps, { name: '@scope/lib@2.0.0', fileCid: '0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0' }] };
+  const f = prepare({ ...cases.index, registry }, cases.libraries).files.get('0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0');
+  assert.deepEqual([f.lib.name, f.lib.version, f.lib.dep], ['@scope/lib', '2.0.0', '@scope/lib@2.0.0']);
+});
