@@ -122,7 +122,8 @@ function fileRow(r) {
     const p = r.paths[0];
     const chain = p ? p.chains[0] : r.chains[0];
     const reg = F.registryFor(model, { cid: r.cid });
-    const lab = r.label && r.label !== r.name ? ` <span class="tag" title="Same bytes as ${esc(r.lib.source)}">${esc(r.label)}</span>` : (r.label ? ' <span class="tag">library</span>' : '');
+    const why = r.lib && r.lib.byRegistry ? 'The Art Blocks dependency registry points this name at this file' : `Same bytes as ${r.lib ? r.lib.source : ''}`;
+    const lab = r.label && r.label !== r.name ? ` <span class="tag" title="${esc(why)}">${esc(r.label)}</span>` : (r.label ? ' <span class="tag">library</span>' : '');
     const where = p ? `in folder ${viewLink({ folder: p.root }, short(p.root), `Link to this folder: ${p.root}`)}` + (r.paths.length > 1 ? ` and ${r.paths.length - 1} more` : '') : (r.unnamed ? 'no folder names it' : 'stored on its own');
     const pr = r.projects[0];
     const coll = pr && pr.org ? collectionLabel(pr.collection, pr.org) : '';

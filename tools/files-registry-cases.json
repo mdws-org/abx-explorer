@@ -1,0 +1,114 @@
+{
+  "_comment": "Cases for naming a library file by the Art Blocks dependency registry's own pointer (web/files.js prepare), for a copy whose bytes do not match the registry's CDN copy. Run by tools/files.test.mjs. Written before the code. The index is the `index` of tools/files-cases.json, whose files include p5-1.0.0.min.js (0xd51a...) that no byte match identifies; `points` sets the registry's file for each named library before the index is prepared. `dep` is the library the file is then known as (null for none); `byRegistry` whether that identity comes only from the pointer; `pointer` is pointerOf for `lib`; `loads` and `collections` are usedBy for the file, with the `uses` of tools/files-usedby-cases.json.",
+  "cases": [
+    {
+      "name": "the registry names a stored file no byte match identifies",
+      "points": {
+        "p5@1.0.0": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0"
+      },
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": "p5@1.0.0",
+      "byRegistry": true,
+      "lib": "p5@1.0.0",
+      "pointer": "here",
+      "label": "p5 1.0.0"
+    },
+    {
+      "name": "without the pointer that file is no library",
+      "points": {},
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": null,
+      "byRegistry": false,
+      "lib": "p5@1.0.0",
+      "pointer": "none",
+      "label": null
+    },
+    {
+      "name": "a byte match stays a byte match when the registry points at it too",
+      "points": {
+        "three@0.160.0": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8"
+      },
+      "file": "0xb365a3d2493703623eeaa3ed28d0bdacbc12ee85e0b68027e3466f8a4a34ffd8",
+      "dep": "three@0.160.0",
+      "byRegistry": false,
+      "lib": "three@0.160.0",
+      "pointer": "here",
+      "label": "three 0.160.0"
+    },
+    {
+      "name": "a pointer at a file the index does not hold names nothing",
+      "points": {
+        "p5@1.0.0": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": null,
+      "byRegistry": false,
+      "lib": "p5@1.0.0",
+      "pointer": "other",
+      "label": null
+    },
+    {
+      "name": "a pointer at a file the bytes identify as another library does not rename it",
+      "points": {
+        "p5@1.0.0": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578"
+      },
+      "file": "0x844bec3f01d7c791ff6a3fde5fb5abcde35d9e615abbe0560df62ca0d7fe9578",
+      "dep": "p5@1.9.0",
+      "byRegistry": false,
+      "lib": "p5@1.0.0",
+      "pointer": "other",
+      "label": "p5 1.9.0"
+    },
+    {
+      "name": "a name with no version part is split at its last @",
+      "points": {
+        "p5@1.0.0": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0"
+      },
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": "p5@1.0.0",
+      "byRegistry": true,
+      "lib": "p5@1.0.0",
+      "pointer": "here",
+      "label": "p5 1.0.0"
+    }
+  ],
+  "usedBy": [
+    {
+      "name": "a pointer names the file it points at even when other copies match by bytes",
+      "points": {
+        "p5@1.9.0": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0"
+      },
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": "p5@1.9.0",
+      "loads": true,
+      "collections": [
+        "1:0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "1:0xc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+        "8453:0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+      ]
+    },
+    {
+      "name": "a registry-named file shows its collections and that the registry points at it",
+      "points": {
+        "p5@1.0.0": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0"
+      },
+      "uses": [
+        {
+          "chain": 1,
+          "address": "0xe5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+          "deps": [
+            {
+              "name": "p5@1.0.0"
+            }
+          ]
+        }
+      ],
+      "file": "0xd51a97d197e052299e2ef11718c4185435ea3d14ec04ec3276c807dc5d1654d0",
+      "dep": "p5@1.0.0",
+      "loads": true,
+      "collections": [
+        "1:0xe5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+      ]
+    }
+  ]
+}

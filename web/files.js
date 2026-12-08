@@ -43,6 +43,13 @@
             if (f.time < x.time) x.time = f.time;
             x.lib = x.lib || (f.outputHash && libBy.get(f.outputHash)) || libBy.get(f.cid) || null;
         }
+        // The registry's own pointer names the file it points at, for a copy whose bytes differ from the registry's
+        // CDN copy (another build of the same version). A file the bytes already identify keeps that identity.
+        for (const d of (index.registry && Array.isArray(index.registry.deps)) ? index.registry.deps : []) {
+            const x = d && d.fileCid ? files.get(String(d.fileCid).toLowerCase()) : null;
+            const at = d && typeof d.name === 'string' ? d.name.lastIndexOf('@') : -1;
+            if (x && !x.lib && at > 0) x.lib = { name: d.name.slice(0, at), version: d.name.slice(at + 1), dep: d.name, byRegistry: true };
+        }
 
         // Folders, one per CID; projects published from them.
         const dirs = new Map();
