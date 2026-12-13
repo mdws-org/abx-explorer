@@ -50,6 +50,33 @@ const fmtDate = (iso) => {
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
+/* Search matches are painted with the CSS Custom Highlight API (::highlight(search) in style.css), so the
+   DOM is never changed. Each search keeps its own ranges under `key`; browsers without the API skip it. */
+const marks = new Map();
+function markSearch(key, roots, terms) {
+    if (!('highlights' in CSS)) return;
+    const ranges = [];
+    const words = terms.map((w) => w.toLowerCase()).filter(Boolean);
+    for (const root of words.length ? roots : []) {
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const text = n.data.toLowerCase();
+            if (text.length !== n.data.length) continue;   // lowercasing changed the offsets
+            for (const w of words) {
+                for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + w.length)) {
+                    const r = new Range();
+                    r.setStart(n, i);
+                    r.setEnd(n, i + w.length);
+                    ranges.push(r);
+                }
+            }
+        }
+    }
+    marks.set(key, ranges);
+    CSS.highlights.set('search', new Highlight(...[...marks.values()].flat()));
+}
+globalThis.abxMarkSearch = markSearch;
+
 /* Only http(s) links are ever rendered as links. */
 function safeHref(u) {
     try {
@@ -338,6 +365,7 @@ function renderData() {
     $('#gal-note').textContent = missing ? `${missing} more without an onchain image are in the directory.` : '';
     paginate('rows', $('#rows'), $('#rows-more'));
     paginate('grid', $('#grid'), $('#grid-more'));
+    markSearch('directory', [$('#rows'), $('#grid')], [state.q.trim()]);
 }
 
 /* ── reading tokens from the chain ───────────────────────────────────────── */
