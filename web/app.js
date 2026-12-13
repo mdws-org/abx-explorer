@@ -359,7 +359,7 @@ function renderData() {
     $('#grid').innerHTML = withImg.map((c) => `
         <button class="card" type="button" data-k="${c.chainId}:${c.address}">
             <div class="img">${imgTag(sources(c), c.name, { thumb: true })}</div>
-            <div class="n">${esc(c.name || 'Unnamed')}</div>
+            <div class="n"><span>${esc(c.name || 'Unnamed')}</span></div>
             ${c.sale && c.sale.state === 'open' ? `<div class="y open">${esc(mintLabel(c))}</div>` : ''}
         </button>`).join('');
     $('#gal-note').textContent = missing ? `${missing} more without an onchain image are in the directory.` : '';

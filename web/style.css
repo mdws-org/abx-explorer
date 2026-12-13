@@ -387,6 +387,7 @@ table.dir {
     font-size: 26cqmin;
     line-height: 1;
 }
+/* The name's text sits in an inner span (web/app.js): WebKit paints no ::highlight on text directly inside a -webkit-box. */
 .card .n {
     color: var(--title);
     font-size: 0.875rem;
