@@ -387,6 +387,7 @@ table.dir {
     font-size: 26cqmin;
     line-height: 1;
 }
+/* The name's text sits in an inner span (web/app.js): WebKit paints no ::highlight on text directly inside a -webkit-box. */
 .card .n {
     color: var(--title);
     font-size: 0.875rem;
@@ -627,6 +628,13 @@ button.fold[aria-expanded="true"]::before { content: "− "; }
     width: min(420px, 100%);
 }
 #f-drop-out > p { margin-top: 10px; }
+
+/* Search matches (web/app.js markSearch). A highlight takes colours only, so nothing moves. */
+::highlight(search) { background-color: #3f3f46; color: #ffffff; }
+@media (prefers-color-scheme: light) {
+    html:not(.dark) ::highlight(search) { background-color: #e4e4e7; color: #000000; }
+}
+html.light ::highlight(search) { background-color: #e4e4e7; color: #000000; }
 
 /* Touch screens: 16px keeps iOS Safari from zooming the page when the search box is tapped. */
 @media (pointer: coarse) {

@@ -225,6 +225,9 @@ function render() {
         const unnamed = [...model.files.values()].filter((f) => !f.paths.length && !f.lib).length;
         $('#files-count').textContent = `${all.length} folders, ${model.files.size} files (${unnamed} unnamed)`;
     }
+    // Only a search view marks its words; every other view clears the marks.
+    const searching = !ui.file && !ui.folder && !ui.libraries && ui.q.trim();
+    if (globalThis.abxMarkSearch) globalThis.abxMarkSearch('files', [body], searching ? ui.q.trim().split(/\s+/) : []);
 }
 
 /* ── drop: is this on chain? ─────────────────────────────────────────────── */
