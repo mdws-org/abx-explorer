@@ -420,7 +420,7 @@ function dataPayload(uri) {
     try { return decodeURIComponent(body); } catch { return body; }
 }
 
-const ipfs = (u) => `https://ipfs.io/ipfs/${u.slice(7)}`;
+const ipfs = (u) => `https://ipfs.filebase.io/ipfs/${u.slice(7)}`;
 
 async function tokenMeta(uri) {
     if (uri.length > MAX_URI_BYTES) throw new Error('metadata too large');

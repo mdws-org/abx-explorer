@@ -192,7 +192,7 @@ const EXT = { 'image/svg+xml': 'svg', 'image/png': 'png', 'image/gif': 'gif', 'i
     SVGs are stored as attachments: an <img> renders them, opening one directly downloads it. */
 async function keepImage(env, src, stem) {
   if (typeof src !== 'string' || src.length > MAX_DATA_URI) return null;
-  if (src.startsWith('ipfs://')) return `https://ipfs.io/ipfs/${src.slice(7, 200)}`;
+  if (src.startsWith('ipfs://')) return `https://ipfs.filebase.io/ipfs/${src.slice(7, 200)}`;
   if (src.startsWith('https://')) return src.slice(0, 2000);
   const m = /^data:([^;,]+)/.exec(src);
   if (!m || !EXT[m[1]]) return null;
