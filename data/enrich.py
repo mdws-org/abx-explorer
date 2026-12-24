@@ -22,7 +22,7 @@ RPC = {
 HERE = Path(__file__).parent
 MOCK = HERE.parent / "web"
 IMG = MOCK / "img"
-IPFS_GATEWAY = "https://ipfs.io/ipfs/"
+IPFS_GATEWAY = "https://ipfs.filebase.io/ipfs/"
 
 
 def eth_call_string(chain_id, to, data):
