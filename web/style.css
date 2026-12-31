@@ -592,6 +592,7 @@ button.fold {
     background: none;
     border: 0;
     padding: 0;
+    min-height: 24px;
     font: inherit;
     color: var(--title);
     text-align: left;
