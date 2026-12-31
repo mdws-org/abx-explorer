@@ -1,5 +1,7 @@
 # ABX Explorer
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/mdws-org/abx-explorer/badge)](https://scorecard.dev/viewer/?uri=github.com/mdws-org/abx-explorer)
+
 ABX Explorer lists every collection that anyone has deployed with [ABX](https://www.abx.io/), the open protocol from Art Blocks. It runs at https://abx.thebenmeadows.com/.
 
 The page reads the six ABX factory contracts on Ethereum, Base, Arbitrum and Robinhood Chain, so a collection appears whether or not it is registered with ABX's hosted services. It is independent and is not affiliated with Art Blocks.
